@@ -49,7 +49,7 @@ async function Article({ params }: { params: Promise<{ id: string }> }) {
           </span>
         )}
       </p>
-      <h1 className="mt-2 text-3xl leading-tight font-bold tracking-tight text-balance">{article.title}</h1>
+      <h1 className="mt-2 font-serif text-4xl leading-tight font-semibold tracking-tight text-balance">{article.title}</h1>
       {article.summary && <p className="mt-4 text-lg leading-relaxed font-medium">{article.summary}</p>}
 
       {article.duplicate_of && (

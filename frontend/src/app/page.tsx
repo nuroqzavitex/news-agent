@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import { ApiUnreachableNotice } from "@/components/api-error";
 import { LatencyChart, RequestsChart } from "@/components/charts";
 import { CrawlGrid, CrawlGridFallback } from "@/components/crawl-grid";
-import { api, ApiUnreachable, type Health, type Metrics } from "@/lib/api";
+import { api, ApiUnreachable, type Health, type Metrics, type SearchHit, type SearchResult, type SourceOut } from "@/lib/api";
+import { formatAgo, formatPublished } from "@/lib/format";
 
 // The root page shares the root layout's segment, so the title template does not apply here.
 export const metadata: Metadata = { title: { absolute: "Tổng quan | News Agent" } };
@@ -15,8 +16,8 @@ const WINDOW_MINUTES = 60;
 
 export default function OverviewPage() {
   return (
-    <div className="flex flex-col gap-8">
-      <Suspense fallback={<div aria-hidden className="h-[420px] rounded-lg border border-line bg-surface" />}>
+    <div className="flex flex-col gap-14">
+      <Suspense fallback={<div aria-hidden className="h-[720px]" />}>
         <Overview />
       </Suspense>
       <Suspense fallback={<CrawlGridFallback />}>
@@ -55,16 +56,51 @@ function depState(name: string, value: string): { ok: boolean; text: string } {
   return { ok: false, text: value };
 }
 
+const datelineFmt = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** The front page's lead: one sentence on whether the agent is doing its job. */
+function leadSentence(health: Health, metrics: Metrics): string {
+  const broken = Object.entries(health.deps)
+    .filter(([name, value]) => !depState(name, value).ok)
+    .map(([name]) => DEP_LABEL[name] ?? name);
+  if (health.status === "offline") return "Agent mất kết nối cơ sở dữ liệu và chưa thể trả lời agent khác.";
+  if (broken.length) return `Agent vẫn trả lời, nhưng ${broken.join(", ")} đang gặp sự cố.`;
+  if (metrics.inbound_requests === 0) return "Agent đang hoạt động và chờ agent khác gửi yêu cầu.";
+  return `Agent đang hoạt động và đã trả lời ${metrics.inbound_requests.toLocaleString("vi-VN")} yêu cầu từ agent khác trong giờ qua.`;
+}
+
+/** Newest article of each source, newest first. */
+function latestPerSource(hits: SearchHit[]): SearchHit[] {
+  const seen = new Set<string>();
+  return hits.filter((hit) => !seen.has(hit.source) && seen.add(hit.source));
+}
+
 async function Overview() {
   await connection();
   let health: Health;
   let metrics: Metrics;
+  let latest: SearchResult;
+  let sources: SourceOut[];
   try {
-    [health, metrics] = await Promise.all([api.health(), api.metrics(WINDOW_MINUTES)]);
+    [health, metrics, latest, sources] = await Promise.all([
+      api.health(),
+      api.metrics(WINDOW_MINUTES),
+      api.articles({ mode: "keyword", page: 1, page_size: 100 }),
+      api.sources(),
+    ]);
   } catch (error) {
     if (error instanceof ApiUnreachable) return <ApiUnreachableNotice />;
     throw error;
   }
+  const now = new Date();
+  const sourceNames = Object.fromEntries(sources.map((s) => [s.code, s.name]));
+  const fronts = latestPerSource(latest.results);
 
   const kpis = [
     { label: "request mỗi phút", value: metrics.requests_per_minute.toLocaleString("vi-VN") },
@@ -84,28 +120,52 @@ async function Overview() {
         </p>
       )}
 
-      <section aria-labelledby="deps-title" className="rounded-lg border border-line bg-surface p-5">
-        <h2 id="deps-title" className="font-bold">
-          Các thành phần agent đang dùng
-        </h2>
-        <ul className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-          {Object.entries(DEP_LABEL).map(([name, label]) => {
-            const state = depState(name, health.deps[name] ?? "unknown");
-            const mode = health.modes[name];
-            return (
-              <li key={name} className="flex gap-2.5">
-                <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${state.ok ? "bg-ok" : "bg-warn"}`} />
-                <span>
-                  <span className="block text-sm font-medium">{label}</span>
-                  <span className={`block text-xs ${state.ok ? "text-muted" : "font-medium text-warn"}`}>
-                    {state.text}
-                    {mode && `, bản ${mode === "local" ? "local" : "của nhóm"}`}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      <section aria-labelledby="lead" className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div>
+          <p className="text-sm text-muted">
+            <span className="first-letter:uppercase">{datelineFmt.format(now)}</span>. Tin mới nhất thu thập{" "}
+            {formatAgo(latest.freshness, now)}.
+          </p>
+          <h1 id="lead" className="mt-4 font-serif text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
+            {leadSentence(health, metrics)}
+          </h1>
+          <p className="mt-5 max-w-[60ch] text-lg leading-relaxed text-muted">
+            Đang giữ {latest.count.toLocaleString("vi-VN")} bài từ {sources.length} báo. Trong giờ qua agent gọi agent
+            khác {metrics.outbound_calls.toLocaleString("vi-VN")} lần
+            {metrics.outbound_failed ? `, ${metrics.outbound_failed} lần không thành công` : ", không lần nào thất bại"}.
+          </p>
+        </div>
+
+        <aside aria-labelledby="fronts-title" className="lg:border-l lg:border-line lg:pl-10">
+          <h2 id="fronts-title" className="text-sm font-medium text-muted">
+            Tin mới nhất của từng báo
+          </h2>
+          {fronts.length ? (
+            <ol className="mt-2 divide-y divide-line">
+              {fronts.map((hit) => (
+                <li key={hit.id} className="py-3.5">
+                  <p className="text-xs text-muted">
+                    <span className="font-medium text-ink">{sourceNames[hit.source] ?? hit.source}</span>{" "}
+                    <time dateTime={hit.published_at ?? undefined}>{formatPublished(hit.published_at, now)}</time>
+                  </p>
+                  <Link
+                    href={`/news/${hit.id}`}
+                    className="mt-1 block font-serif text-lg leading-snug font-medium text-pretty hover:text-action hover:underline"
+                  >
+                    {hit.title}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-3 text-sm text-muted">
+              Chưa có bài nào. Crawler chạy mỗi 10 phút, hoặc bấm Thu thập ngay ở cuối trang.
+            </p>
+          )}
+          <Link href="/news" className="mt-2 inline-block text-sm font-medium text-action hover:underline">
+            Xem và tìm trong tất cả tin
+          </Link>
+        </aside>
       </section>
 
       <section aria-labelledby="traffic-title" className="rounded-lg border border-line bg-surface p-5">

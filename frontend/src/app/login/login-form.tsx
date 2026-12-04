@@ -8,7 +8,7 @@ export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, { error: null });
   return (
     <form action={action} className="flex max-w-sm flex-col gap-3">
-      <h1 className="text-2xl font-bold tracking-tight">Đăng nhập quản trị</h1>
+      <h1 className="font-serif text-3xl font-semibold tracking-tight">Đăng nhập quản trị</h1>
       <p className="text-sm text-muted">Cần đăng nhập để bật lỗi giả lập và gửi message thử tới agent khác.</p>
       <input type="hidden" name="next" value={next} />
       <label htmlFor="password" className="mt-2 text-sm font-medium">

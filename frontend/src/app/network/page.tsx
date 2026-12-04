@@ -15,7 +15,7 @@ const WINDOW_MINUTES = 60;
 export default function NetworkPage() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight">Mạng agent</h1>
+      <h1 className="font-serif text-3xl font-semibold tracking-tight">Mạng agent</h1>
       <Suspense fallback={<div aria-hidden className="h-[480px] rounded-lg border border-line bg-surface" />}>
         <NetworkView />
       </Suspense>

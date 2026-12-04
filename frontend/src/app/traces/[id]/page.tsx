@@ -78,7 +78,7 @@ async function Trace({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Trace trong {total.toLocaleString("vi-VN")} ms</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">Trace trong {total.toLocaleString("vi-VN")} ms</h1>
         <p className="mt-1 text-sm text-muted">
           <code>{id}</code>, bắt đầu {formatDateTime(new Date(t0).toISOString())}, {Math.max(agents.size, 1)} agent tham
           gia

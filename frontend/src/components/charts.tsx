@@ -46,7 +46,7 @@ export function RequestsChart({ points }: { points: Point[] }) {
   const max = niceMax(Math.max(...points.map((p) => p.requests)));
   const hovered = hover === null ? null : points[hover];
   return (
-    <figure>
+    <figure className="relative">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-bold">Request nhận được</span>
         <span className="flex gap-4 text-xs text-muted">
@@ -118,8 +118,10 @@ export function LatencyChart({ points }: { points: Point[] }) {
   if (current) segments.push(current);
 
   const hovered = hover === null ? null : points[hover];
+  // With only a few buckets the line is a short stroke; dots on every point keep each value readable.
+  const sparse = values.filter((v) => v !== null).length <= 6;
   return (
-    <figure>
+    <figure className="relative">
       <figcaption className="font-bold">Độ trễ p95 (ms)</figcaption>
       <div className="relative mt-3" onMouseLeave={() => setHover(null)}>
         <span className="absolute -top-1 left-0 text-xs text-muted">{max}</span>
@@ -149,7 +151,7 @@ export function LatencyChart({ points }: { points: Point[] }) {
             )}
           </svg>
           {values.map((v, i) =>
-            v !== null && (hover === i || segments.length === 0 || isolated(values, i)) ? (
+            v !== null && (hover === i || sparse || isolated(values, i)) ? (
               <span
                 key={points[i].start}
                 aria-hidden
@@ -183,26 +185,29 @@ function isolated(values: (number | null)[], i: number): boolean {
 
 function DataTable({ points }: { points: Point[] }) {
   return (
-    <table className="sr-only">
-      <caption>Số request, lỗi và độ trễ p95 theo từng khoảng thời gian</caption>
-      <thead>
-        <tr>
-          <th scope="col">Bắt đầu</th>
-          <th scope="col">Request</th>
-          <th scope="col">Lỗi</th>
-          <th scope="col">p95 (ms)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {points.map((p) => (
-          <tr key={p.start}>
-            <td>{time(p.start)}</td>
-            <td>{p.requests}</td>
-            <td>{p.errors}</td>
-            <td>{p.p95_ms ?? "không có"}</td>
+    // A table never shrinks below its content, so the visually hidden box is a wrapper, not the table itself.
+    <div className="sr-only">
+      <table>
+        <caption>Số request, lỗi và độ trễ p95 theo từng khoảng thời gian</caption>
+        <thead>
+          <tr>
+            <th scope="col">Bắt đầu</th>
+            <th scope="col">Request</th>
+            <th scope="col">Lỗi</th>
+            <th scope="col">p95 (ms)</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {points.map((p) => (
+            <tr key={p.start}>
+              <td>{time(p.start)}</td>
+              <td>{p.requests}</td>
+              <td>{p.errors}</td>
+              <td>{p.p95_ms ?? "không có"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

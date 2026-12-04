@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Be_Vietnam_Pro, Newsreader } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -14,6 +14,12 @@ const beVietnam = Be_Vietnam_Pro({
   weight: ["400", "500", "700"],
 });
 
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["vietnamese", "latin"],
+  axes: ["opsz"],
+});
+
 export const metadata: Metadata = {
   title: { default: "News Agent", template: "%s | News Agent" },
   description: "Bảng vận hành của News Agent: tin tức tiếng Việt cho mạng multi-agent MI4304",
@@ -21,11 +27,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${beVietnam.variable} antialiased`}>
+    <html lang="vi" className={`${beVietnam.variable} ${newsreader.variable} antialiased`}>
       <body className="min-h-dvh">
         <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4">
-            <Link href="/news" className="text-lg font-bold tracking-tight">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-3 px-5 py-4">
+            <Link href="/" className="font-serif text-2xl leading-none font-semibold tracking-tight">
               News Agent
             </Link>
             <Suspense fallback={<div className="h-5 w-32" />}>
@@ -38,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-5xl px-5 py-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-5 py-10">{children}</main>
       </body>
     </html>
   );

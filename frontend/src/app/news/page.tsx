@@ -5,7 +5,6 @@ import { Suspense } from "react";
 
 import { ApiUnreachableNotice } from "@/components/api-error";
 import { ArticleList } from "@/components/article-list";
-import { CrawlGrid, CrawlGridFallback } from "@/components/crawl-grid";
 import { SearchForm } from "@/components/search-form";
 import { api, ApiUnreachable, type SearchResult, type SourceOut } from "@/lib/api";
 
@@ -20,10 +19,17 @@ const SENTIMENTS = ["positive", "neutral", "negative"];
 
 export default function NewsPage({ searchParams }: PageProps<"/news">) {
   return (
-    <div className="flex flex-col gap-8">
-      <Suspense fallback={<CrawlGridFallback />}>
-        <CrawlGrid />
-      </Suspense>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-serif text-4xl font-semibold tracking-tight">Tin tức</h1>
+        <p className="mt-2 text-muted">
+          Tin agent thu thập từ 6 báo, cũng là dữ liệu agent dùng để trả lời agent khác. Tình hình thu thập theo giờ ở{" "}
+          <Link href="/" className="font-medium text-action hover:underline">
+            trang Tổng quan
+          </Link>
+          .
+        </p>
+      </div>
       <Suspense fallback={<SearchForm />}>
         <SearchSection searchParams={searchParams as Promise<Params>} />
       </Suspense>

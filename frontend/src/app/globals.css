@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f2f4f7;
+  --color-paper: #eef1f3;
   --color-surface: #ffffff;
+  --color-panel: #f8f9fb;
   --color-ink: #13233f;
   --color-muted: #5a6880;
   --color-line: #d9dee7;
@@ -12,7 +13,9 @@
   --color-warn-soft: #fbf0dc;
   --color-ok: #1f7a4d;
 
+  /* Two voices: the news itself is set in a reading serif, the agent's own numbers and controls in a sans. */
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
 }
 
 html {
@@ -23,6 +26,11 @@ html {
 body {
   font-family: var(--font-sans);
   font-feature-settings: "tnum" 1;
+}
+
+.font-serif {
+  font-feature-settings: normal;
+  font-optical-sizing: auto;
 }
 
 :focus-visible {

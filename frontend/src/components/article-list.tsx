@@ -21,7 +21,7 @@ export function ArticleList({
             <br className="hidden sm:block" /> <time dateTime={hit.published_at ?? undefined}>{formatPublished(hit.published_at, now)}</time>
           </p>
           <div className="max-w-[68ch]">
-            <h3 className="font-bold leading-snug">
+            <h3 className="font-serif text-xl leading-snug font-semibold text-pretty">
               <Link href={`/news/${hit.id}`} className="hover:text-action hover:underline">
                 {hit.title}
               </Link>

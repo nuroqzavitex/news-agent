@@ -24,7 +24,7 @@ export default function FaultsPage() {
     <div className="flex max-w-4xl flex-col gap-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fault lab</h1>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight">Fault lab</h1>
           <p className="mt-1 text-sm text-muted">
             Bật lỗi giả lập theo bảng §9 của spec, rồi hỏi agent ở trang{" "}
             <Link href="/ask" className="font-medium text-action hover:underline">Hỏi agent</Link> và xem trace để thấy

@@ -23,7 +23,7 @@ type Params = { direction?: string; status?: string; peer?: string; capability?:
 export default function MessagesPage({ searchParams }: PageProps<"/messages">) {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight">Nhật ký message</h1>
+      <h1 className="font-serif text-3xl font-semibold tracking-tight">Nhật ký message</h1>
       <Suspense fallback={<Filters params={{}} />}>
         <MessageList searchParams={searchParams as Promise<Params>} />
       </Suspense>
