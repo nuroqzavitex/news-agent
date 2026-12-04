@@ -444,7 +444,7 @@ Dashboard polling 3–5 giây bằng TanStack Query (MVP); stretch: SSE cho mess
 ```
 news-agent/
 ├── README.md
-├── spec.md                          # tài liệu này
+├── CLAUDE.md  AGENTS.md            # hướng dẫn cho AI coding agent
 ├── docker-compose.yml               # toàn bộ hệ: api, workers, db, redis, frontend, caddy
 ├── docker-compose.dev.yml           # override cho dev (hot reload, port debug)
 ├── .env.example
@@ -452,10 +452,11 @@ news-agent/
 ├── .github/workflows/ci.yml
 │
 ├── docs/
-│   ├── contract.md                  # Agent Card + Envelope + mã lỗi — đem đi chốt với lớp
-│   ├── architecture.md
-│   ├── demo-scenarios.md
-│   └── adr/                         # quyết định kiến trúc (vd 001-redis-streams-noi-bo.md)
+│   ├── README.md                    # mục lục tài liệu
+│   ├── design/spec.md               # tài liệu này
+│   ├── design/adr/                  # quyết định kiến trúc (vd 001-redis-streams-noi-bo.md)
+│   ├── protocol/contract.md         # Agent Card + Envelope + mã lỗi — đem đi chốt với lớp
+│   └── infra/                       # tài liệu kết nối của các nhóm hạ tầng (Registry, Broker, ...)
 │
 ├── backend/
 │   ├── pyproject.toml
@@ -588,7 +589,7 @@ FAULTS_ENABLED=true
 |---|---|---|
 | Unit | contracts, dedup, memory (version/conflict/TTL), simhash, capability với DB giả | pytest |
 | Integration | API + Postgres + Redis thật | docker compose profile `test` |
-| Contract | Envelope/Agent Card đúng JSON Schema trong `docs/contract.md` | pytest + jsonschema |
+| Contract | Envelope/Agent Card đúng JSON Schema trong `docs/protocol/contract.md` | pytest + jsonschema |
 | Multi-agent | News + 2 mock agent in-process / container, coordination + failover | httpx ASGITransport, profile `mock` |
 | Fault | Từng dòng bảng §9 | pytest + `/api/v1/admin/fault` |
 | Frontend | Build + type-check; e2e các trang chính (stretch) | tsc, Playwright |
@@ -601,7 +602,7 @@ CI chạy unit + contract + multi-agent trên mỗi PR; integration chạy trên
 
 | Vai trò | Phụ trách chính |
 |---|---|
-| **A — Protocol & Infra** | contracts, adapters 4 nhóm hạ tầng, handler/dedup/client/coordinator, làm việc với các nhóm hạ tầng, `docs/contract.md` |
+| **A — Protocol & Infra** | contracts, adapters 4 nhóm hạ tầng, handler/dedup/client/coordinator, làm việc với các nhóm hạ tầng, `docs/protocol/contract.md` |
 | **B — Data pipeline** | DB schema + migration, crawler, Redis Streams, processor, scheduler, simhash, DLQ |
 | **C — AI & Knowledge** | embedding, hybrid search, LLM (summary/sentiment/planner), trending, memory (version/TTL/conflict) |
 | **D — Frontend & DevOps** | Dashboard Next.js, Docker Compose, CI, deploy public, trace viewer |
@@ -622,7 +623,7 @@ CI chạy unit + contract + multi-agent trên mỗi PR; integration chạy trên
 
 | # | Rủi ro / câu hỏi | Hướng xử lý |
 |---|---|---|
-| 1 | Chưa có contract chung của lớp | Chủ động đề xuất `docs/contract.md`; adapter cô lập thay đổi |
+| 1 | Chưa có contract chung của lớp | Chủ động đề xuất `docs/protocol/contract.md`; adapter cô lập thay đổi |
 | 2 | Nhóm hạ tầng chậm tiến độ | Bản local cho cả 4 port; chuyển từng port khi họ sẵn sàng |
 | 3 | Chi phí / quota LLM | Cache Redis, batch, model rẻ (flash/mini), fallback không dùng LLM |
 | 4 | Báo chặn crawl / đổi cấu trúc HTML | Ưu tiên RSS, tần suất thấp, `trafilatura` tổng quát, theo dõi `last_status` |

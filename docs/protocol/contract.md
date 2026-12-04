@@ -5,7 +5,8 @@ thống nhất điểm nào khác đi, nhóm mình sẽ sửa code theo và cậ
 
 - Mục 1–5 là phần **mọi agent** nên theo, để agent nào cũng gọi được agent nào.
 - Mục 6–7 là capability News Agent **cung cấp** và **cần dùng** của nhóm khác.
-- Mục 8 là những gì nhóm mình cần từ các nhóm hạ tầng (Team 1–4).
+- Mục 8 là cách News Agent nối với các nhóm hạ tầng (Team 1–4), theo tài liệu các nhóm đã công bố trong
+  [`docs/infra/`](../infra/).
 - Mục 9 là các câu hỏi còn mở.
 
 ## 1. Agent Card
@@ -45,6 +46,10 @@ Mỗi agent đăng ký với Registry (Team 1) bằng một Agent Card. Card cũ
 `/health` của News Agent có thêm `uptime_s`, `deps` (db, redis, crawler, llm, registry, broker, identity, tracer),
 `modes` và `faults`. Các agent khác chỉ cần có `status`.
 
+`POST /messages` là đường gọi thẳng giữa hai agent. Qua Broker của Team 2 (mục 8.2), **cùng Envelope này** được gửi
+bằng `POST /send` và nhận bằng `GET /receive`, còn reply đi về thành một tin riêng có `reply_to`. Các quy tắc ở
+mục 3–5 áp dụng cho cả hai đường.
+
 ## 3. Message Envelope
 
 ```json
@@ -52,7 +57,7 @@ Mỗi agent đăng ký với Registry (Team 1) bằng một Agent Card. Card cũ
   "message_id": "m-6f1c…",
   "conversation_id": "conv-91ab…",
   "trace_id": "tr-0d3e…",
-  "from": "team-05-finance",
+  "from": "team_05_finance",
   "to": "team_10_news",
   "type": "request",
   "capability": "news_summary",
@@ -214,38 +219,80 @@ Nếu nhóm bạn đặt tên hoặc schema khác, báo nhóm mình để thốn
 - Hai agent báo giá khác nhau thì News Agent giữ cả hai, đánh dấu xung đột, và câu trả lời nêu rõ ai báo giá nào.
 - Có thể gửi thêm trường khác. News Agent lưu nguyên `payload`.
 
-## 8. Cần từ các nhóm hạ tầng
+## 8. Kết nối với các nhóm hạ tầng
 
-News Agent gọi hạ tầng qua 4 interface (`backend/app/ports.py`). Hiện mỗi interface có một bản local để chạy một
-mình. Khi các nhóm công bố API, nhóm mình viết adapter tương ứng.
+News Agent gọi hạ tầng qua 4 interface (`backend/app/ports.py`). Mỗi interface có một bản local để chạy một mình
+(Registry đọc file YAML, Broker gọi HTTP thẳng, Identity ký HMAC, trace chỉ ghi vào DB của mình). Bản remote nối
+với các nhóm đang được viết theo tài liệu dưới đây.
 
-| Nhóm | News Agent cần | Đang dùng tạm |
+| Nhóm | Tài liệu | Trạng thái |
 |---|---|---|
-| Team 1, Registry | `register(card)`, `heartbeat(agent_id, status)` (mỗi 15 giây), `find_by_capability(name) → card[]`, `list_agents()` | File YAML |
-| Team 2, Broker | `send(envelope, target, timeout) → reply envelope`, đồng bộ | Gọi HTTP thẳng `POST {endpoint}/messages` |
-| Team 3, Identity | `issue_token(agent_id)`, `validate(token) → {agent_id, expires_at}` hoặc không hợp lệ | HMAC, mục 4 |
-| Team 4, Observability | Nhận event `{trace_id, message_id, agent_id, event, attrs, ts}` | Chỉ ghi vào DB của mình |
+| Team 1, Registry | [`docs/infra/registry.md`](../infra/registry.md) | Đã có tài liệu, chưa có adapter |
+| Team 2, Broker | [`docs/infra/broker.md`](../infra/broker.md) | Đã có tài liệu, chưa có adapter |
+| Team 3, Identity | chưa có | Đang dùng HMAC local (mục 4) |
+| Team 4, Observability | chưa có | Trace chỉ ghi local |
 
-Khi một dịch vụ hạ tầng lỗi, News Agent vẫn chạy:
+### 8.1 Registry (Team 1)
+
+- **Đăng ký** làm một lần trên Dashboard của Team 1 bằng Join Token. Sau đó chương trình **Companion** của Team 1
+  chạy cạnh agent và gửi heartbeat 10 giây một lần, dựa vào health URL (`GET /health` của News Agent).
+  Team 1 cấm chạy hai cơ chế heartbeat cho cùng một ID, nên ở chế độ remote News Agent **tắt** vòng heartbeat của
+  mình và để Companion lo.
+- **Tìm agent**: `GET /v1/agents?capability=<tên>`, không cần token. Chỉ trả agent đang `ONLINE`.
+- Agent Card của Team 1 khác mục 1 ở vài chỗ, adapter sẽ chuyển đổi qua lại:
+
+| Mục 1 (contract này) | Registry Team 1 |
+|---|---|
+| `group_id` | không có (suy từ `agent_id`) |
+| không có | `name`, `description` |
+| `status`: `online` / `degraded` / `offline` | `ONLINE` / `UNREACHABLE` / `UNREGISTERED`, do Registry tính từ heartbeat |
+| `endpoint`: URL gốc, nối thêm `/messages` | URL nghiệp vụ đầy đủ. Agent chỉ nhận tin qua Broker ghi `https://pull.invalid` |
+
+### 8.2 Broker (Team 2)
+
+Broker chuyển tin **bất đồng bộ, kiểu kéo về**: agent không cần IP public hay mở cổng.
+
+| API | Dùng để |
+|---|---|
+| `POST /send` | Gửi một Envelope (cần `message_id`, `timestamp`, `from`, `to`, `type`, `payload`). Trả 202 khi broker đã nhận |
+| `GET /receive?agent_id=<id>&wait=20` | Kéo tin về, chờ tối đa 20 giây nếu chưa có |
+| `POST /messages/{message_id}/ack` | Báo xử lý xong: `{"agent_id": "...", "status": "success" \| "failed"}`. `failed` thì broker giao lại sau 5 giây |
+
+Với News Agent, điều này có nghĩa:
+
+- **Nhận tin**: một worker kéo tin từ `/receive`, đưa vào đúng luồng xử lý của `POST /messages` (xác thực, dedup,
+  capability), gửi reply bằng `/send`, rồi ACK. Broker có thể giao một tin hai lần, phần dedup theo `message_id`
+  (mục 5) đã xử lý việc này.
+- **Gửi tin**: gửi bằng `/send`, rồi chờ tin về có `reply_to` bằng `message_id` đã gửi. Retry vẫn giữ nguyên
+  `message_id`.
+- **Thời gian**: chỉ riêng đường đi qua broker đã khoảng 2 giây, nên khi gọi qua broker, thời gian chờ mỗi lần gửi
+  (mục 5, hiện 2,5 giây) sẽ được nới ra. Con số cụ thể chốt khi đo được trên broker thật.
+- Agent có endpoint gọi được thì vẫn gọi thẳng `POST /messages` được, khi broker lỗi.
+
+### 8.3 Khi hạ tầng lỗi
 
 - Registry lỗi: dùng danh sách agent đã biết từ trước.
 - Identity lỗi: dùng cache 60 giây như mục 4.
 - Observability lỗi: trace vẫn ghi local.
-- Broker lỗi: gọi HTTP thẳng nếu biết endpoint.
+- Broker lỗi: gọi HTTP thẳng nếu agent kia có endpoint gọi được (không phải `https://pull.invalid`).
 
 ## 9. Câu hỏi còn mở
 
-1. **Registry**: định danh agent bằng `agent_id` tự đặt hay Team 1 cấp? Agent không gửi heartbeat bao lâu thì
-   bị coi là `offline`?
-2. **Broker**: Team 2 chuyển message đồng bộ (request → reply trên cùng lời gọi) hay bất đồng bộ (gửi reply thành
-   một message riêng về `/messages` của bên gửi)? Contract trên đang giả định đồng bộ. Nếu bất đồng bộ, cần thống nhất
-   cách bên gửi nhận reply.
-3. **Identity**: token có hạn bao lâu, có scope theo capability không? Team 3 có endpoint validate, hay public key để
+Đã có câu trả lời từ tài liệu hạ tầng: `agent_id` do agent tự đặt theo dạng `team_<số nhóm>_<tên>`, đăng ký với
+Team 1 bằng Join Token. Agent bị coi là `UNREACHABLE` khi hết lease heartbeat. Broker chuyển tin bất đồng bộ (mục 8.2).
+
+Còn mở:
+
+1. **Identity và Broker**: tin đi qua broker có mang `token` của Team 3 không? Tài liệu Broker không nhắc tới token,
+   nên hiện chưa rõ bên nhận xác thực bên gửi bằng cách nào.
+2. **Identity**: token có hạn bao lâu, có scope theo capability không? Team 3 có endpoint validate, hay public key để
    các agent tự kiểm?
-4. **Observability**: định dạng event có theo OpenTelemetry không? Các agent nên đẩy event theo lô hay từng event?
-5. `type=final` dùng khi nào? News Agent hiện chưa gửi. `/messages` chỉ nhận `type=request`, còn reply `final`
+3. **Observability**: định dạng event có theo OpenTelemetry không? Các agent nên đẩy event theo lô hay từng event?
+4. **Registry**: lease heartbeat dài bao lâu thì agent chuyển sang `UNREACHABLE`?
+5. **Broker**: tin không được ACK thì broker giữ bao lâu, giao lại tối đa mấy lần?
+6. `type=final` dùng khi nào? News Agent hiện chưa gửi. `/messages` chỉ nhận `type=request`, còn reply `final`
    được coi như `response`.
-6. Giới hạn tần suất: mỗi agent được gọi agent khác bao nhiêu request mỗi phút?
+7. Giới hạn tần suất: mỗi agent được gọi agent khác bao nhiêu request mỗi phút?
 
 ## Thử nhanh
 

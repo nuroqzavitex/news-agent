@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/nuroqzavitex/news-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/nuroqzavitex/news-agent/actions/workflows/ci.yml)
 
-A Vietnamese news AI agent for the MI4304 "Multi-Agent Distributed System" course project. The full specification is in [spec.md](spec.md) (Vietnamese).
+A Vietnamese news AI agent for the MI4304 "Multi-Agent Distributed System" course project. The full specification is in [docs/design/spec.md](docs/design/spec.md) (Vietnamese); all docs are listed in [docs/README.md](docs/README.md).
 
 ## Run the whole stack
 
@@ -83,7 +83,8 @@ uv run python -m scripts.send trending_topics '{"window": "24h", "limit": 10}'
 
 In local mode, tokens are HMAC-signed with `LOCAL_SHARED_SECRET` (see `app/adapters/local/identity.py`).
 The message format, error codes, retry rules and capability schemas other teams need are in
-[`docs/contract.md`](docs/contract.md) (in Vietnamese, for the class).
+[`docs/protocol/contract.md`](docs/protocol/contract.md) (in Vietnamese, for the class). How to connect to the other
+teams' Registry and Broker is in [`docs/infra/`](docs/infra/).
 
 ## Demo: the 7 acceptance scenarios (spec §12)
 
@@ -157,8 +158,9 @@ frontend/src/
   app/network/  faults/  login/          # agent graph and test messages; fault lab; admin login
   components/  lib/api.ts                # UI pieces; typed server-side client for agent-api
 backend/scripts/                         # send (test message), demo (spec §12 scenarios), mock_agent, seed, refetch
-docs/contract.md                         # agent contract proposed to the class
-docs/adr/                                # architecture decision records
+docs/design/                             # spec (Vietnamese) and architecture decision records (adr/)
+docs/protocol/contract.md                # agent contract proposed to the class
+docs/infra/                              # other teams' infrastructure guides: Registry (Team 1), Broker (Team 2)
 ```
 
 ## Roadmap
@@ -173,5 +175,5 @@ remote adapters.
 | 2. AI & knowledge | Gemini embeddings, hybrid search, `news_summary`, `sentiment`, `trending_topics` with non-LLM fallbacks | ✅ Done (Gemini calls not yet tried with a real key) |
 | 3. Coordination | Mock agents (finance ×2, weather), `AgentClient` (retry, failover), coordinator, planner, `/ask`, knowledge memory | ✅ Done |
 | 4. Reliability & observability | Fault injection, spec §9 fault tests, metrics, admin login, `/`, `/messages` + traces, `/network`, `/faults` | ✅ Done |
-| 5. Demo ready | Scripted run of the 7 demo scenarios (spec §12), `docs/contract.md` | ✅ Done |
+| 5. Demo ready | Scripted run of the 7 demo scenarios (spec §12), `docs/protocol/contract.md` | ✅ Done |
 | Later | Remote adapters for Teams 1–4, public deployment, real cross-team runs | — |

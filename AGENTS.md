@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-Backend code lives in `backend/app/`: `agent/` coordinates capabilities, `api/` exposes FastAPI routes, `services/` contains domain logic, `workers/` runs ingestion, and `db/` owns persistence. Revisions are in `backend/migrations/`, scripts in `backend/scripts/`, and tests in `backend/tests/{unit,integration}/`. The Next.js UI is under `frontend/src/`, with routes in `app/`, shared UI in `components/`, and API helpers in `lib/`. Architecture decisions and the agent contract are in `docs/`; `docker-compose.yml` orchestrates deployment.
+Backend code lives in `backend/app/`: `agent/` coordinates capabilities, `api/` exposes FastAPI routes, `services/` contains domain logic, `workers/` runs ingestion, and `db/` owns persistence. Revisions are in `backend/migrations/`, scripts in `backend/scripts/`, and tests in `backend/tests/{unit,integration}/`. The Next.js UI is under `frontend/src/`, with routes in `app/`, shared UI in `components/`, and API helpers in `lib/`. Docs are in `docs/` (index: `docs/README.md`): the spec and ADRs in `docs/design/`, the agent contract in `docs/protocol/`, other teams' infrastructure guides in `docs/infra/`; `docker-compose.yml` orchestrates deployment.
 
 ## Build, Test, and Development Commands
 
