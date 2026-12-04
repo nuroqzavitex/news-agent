@@ -246,12 +246,13 @@ class AgentClient:
             log.warning("message log failed for %s", reply.message_id, exc_info=True)
 
     async def _remember_cards(self, key: str, cards: list[AgentCard]) -> None:
+        # An empty answer is not cached: an agent that registers a moment later must be found on the next call.
+        if not cards:
+            return
         try:
             await self._redis.set(key, json.dumps([c.model_dump() for c in cards]), ex=DISCOVERY_CACHE_TTL_S)
         except Exception:  # noqa: BLE001
             log.debug("discovery cache write failed", exc_info=True)
-        if not cards:
-            return
         try:
             stmt = insert(AgentCache).values(
                 [{"agent_id": c.agent_id, "card": c.model_dump(), "source": "registry"} for c in cards]

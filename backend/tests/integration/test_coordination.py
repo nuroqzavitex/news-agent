@@ -166,6 +166,16 @@ async def test_capability_nobody_offers_is_reported_missing(network, tmp_path):
     assert result["missing"] == ["stock_price"] and step(result, "stock_price")["status"] == "missing"
 
 
+async def test_agent_registered_after_an_empty_lookup_is_found_at_once(network):
+    real = network.state.client._registry
+    network.state.client._registry = _EmptyRegistry()
+    await network.state.redis.flushdb()
+    assert step(await network.ask(), "stock_price")["status"] == "missing"
+
+    network.state.client._registry = real  # the finance agents register a moment later
+    assert step(await network.ask(), "stock_price")["status"] == "ok"
+
+
 class _EmptyRegistry:
     async def find_by_capability(self, capability: str) -> list:
         return []
