@@ -12,7 +12,7 @@ from app.contracts import Envelope
 from app.services.tracing import TraceRecorder
 from tests.conftest import MemoryMessageLog, MemoryTraceSink
 
-ME = "team-08-news"
+ME = "team_10_news"
 
 
 class EchoPayload(BaseModel):

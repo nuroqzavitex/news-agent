@@ -10,8 +10,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Agent
-    agent_id: str = "team-08-news"
-    group_id: str = "team-08"
+    agent_id: str = "team_10_news"
+    group_id: str = "team_10"
     agent_version: str = "0.1.0"
     agent_public_endpoint: str = "http://localhost:8008"
 

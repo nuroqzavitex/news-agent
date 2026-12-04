@@ -16,7 +16,7 @@ from tests.integration.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 pytestmark = pytest.mark.integration
 
 SECRET = "integration-secret"
-ME = "team-08-news"
+ME = "team_10_news"
 
 
 @pytest.fixture

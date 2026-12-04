@@ -218,9 +218,9 @@ Response nằm trong `payload` của envelope `type=response`; lỗi thì `type=
 **Agent Card**
 
 ```json
-{ "agent_id": "team-08-news", "group_id": "team-08", "domain": "news",
+{ "agent_id": "team_10_news", "group_id": "team_10", "domain": "news",
   "capabilities": ["news_search", "news_summary", "sentiment", "trending_topics"],
-  "endpoint": "https://news.team08.example/agent",
+  "endpoint": "https://news.team10.example/agent",
   "status": "online", "version": "1.0.0" }
 ```
 
@@ -228,7 +228,7 @@ Response nằm trong `payload` của envelope `type=response`; lỗi thì `type=
 
 ```json
 { "message_id": "m-…", "conversation_id": "conv-…", "trace_id": "tr-…",
-  "from": "agent-a", "to": "team-08-news",
+  "from": "agent-a", "to": "team_10_news",
   "type": "request | response | final | error",
   "capability": "news_search", "reply_to": null,
   "payload": {}, "token": "<Team 3 token>", "timestamp": 1793495337.37 }
@@ -424,7 +424,7 @@ Dashboard polling 3–5 giây bằng TanStack Query (MVP); stretch: SSE cho mess
 
 ## 12. Kịch bản demo / nghiệm thu MVP
 
-1. **Discover**: News Agent khởi động → register → nhóm khác `find_by_capability("news_search")` thấy `team-08-news`.
+1. **Discover**: News Agent khởi động → register → nhóm khác `find_by_capability("news_search")` thấy `team_10_news`.
 2. **Phục vụ**: một agent nhóm khác gửi `news_summary {query: "giá vàng"}` → nhận tóm tắt kèm nguồn trong < 5 giây.
 3. **Coordinate**: trên `/ask` hỏi *"Tin tức ảnh hưởng thế nào tới cổ phiếu TCB tuần này?"*. Agent sẽ:
    - lấy tin và sentiment của chính nó;
@@ -547,8 +547,9 @@ news-agent/
 
 ```bash
 # Agent
-AGENT_ID=team-08-news
-AGENT_PUBLIC_ENDPOINT=https://news.team08.example
+AGENT_ID=team_10_news
+GROUP_ID=team_10
+AGENT_PUBLIC_ENDPOINT=https://news.team10.example
 # Hạ tầng (local | remote)
 REGISTRY_MODE=local      REGISTRY_URL=
 BROKER_MODE=local        BROKER_URL=

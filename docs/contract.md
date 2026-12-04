@@ -1,6 +1,6 @@
-# Contract giữa các agent: News Agent (team-08)
+# Contract giữa các agent: News Agent (team_10)
 
-Bản đề xuất để chốt với cả lớp. Tài liệu ghi đúng những gì `team-08-news` đang làm trong code. Khi các nhóm
+Bản đề xuất để chốt với cả lớp. Tài liệu ghi đúng những gì `team_10_news` đang làm trong code. Khi các nhóm
 thống nhất điểm nào khác đi, nhóm mình sẽ sửa code theo và cập nhật tài liệu này.
 
 - Mục 1–5 là phần **mọi agent** nên theo, để agent nào cũng gọi được agent nào.
@@ -14,11 +14,11 @@ Mỗi agent đăng ký với Registry (Team 1) bằng một Agent Card. Card cũ
 
 ```json
 {
-  "agent_id": "team-08-news",
-  "group_id": "team-08",
+  "agent_id": "team_10_news",
+  "group_id": "team_10",
   "domain": "news",
   "capabilities": ["news_search", "news_summary", "sentiment", "trending_topics"],
-  "endpoint": "https://news.team08.example",
+  "endpoint": "https://news.team10.example",
   "status": "online",
   "version": "1.0.0"
 }
@@ -26,8 +26,8 @@ Mỗi agent đăng ký với Registry (Team 1) bằng một Agent Card. Card cũ
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
-| `agent_id` | string | Duy nhất trong cả lớp. Đề xuất dạng `team-XX-<domain>` |
-| `group_id` | string | `team-XX` |
+| `agent_id` | string | Duy nhất trong cả lớp, dạng `team_<số nhóm>_<domain>` |
+| `group_id` | string | `team_<số nhóm>` |
 | `domain` | string | `news`, `finance`, `weather`… |
 | `capabilities` | string[] | Tên capability, dạng `snake_case` |
 | `endpoint` | string | URL gốc **public**, không có dấu `/` ở cuối. Các path ở mục 2 nối vào sau URL này |
@@ -53,7 +53,7 @@ Mỗi agent đăng ký với Registry (Team 1) bằng một Agent Card. Card cũ
   "conversation_id": "conv-91ab…",
   "trace_id": "tr-0d3e…",
   "from": "team-05-finance",
-  "to": "team-08-news",
+  "to": "team_10_news",
   "type": "request",
   "capability": "news_summary",
   "reply_to": null,

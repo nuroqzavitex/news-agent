@@ -23,7 +23,7 @@ from tests.integration.conftest import TEST_DATABASE_URL, TEST_REDIS_URL
 pytestmark = pytest.mark.integration
 
 SECRET = "integration-secret"
-ME = "team-08-news"
+ME = "team_10_news"
 ARTICLES = [
     ("Giá vàng tăng mạnh", "Giá vàng SJC tăng trưởng, lợi nhuận phục hồi", "Giá vàng miếng SJC tăng.\nĐoạn hai vàng."),
     ("Kim loại quý lập đỉnh", "Nhà đầu tư mua vàng tích trữ", None),

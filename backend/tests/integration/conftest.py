@@ -86,7 +86,7 @@ async def redis():
 # --- A small agent network: this agent plus in-process mock agents ---------------------------------------
 
 SECRET = "integration-secret"
-ME = "team-08-news"
+ME = "team_10_news"
 TCB_QUESTION = "Tin tức ảnh hưởng thế nào tới cổ phiếu TCB tuần này?"
 
 
