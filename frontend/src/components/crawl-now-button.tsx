@@ -1,8 +1,10 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
 import { useActionState } from "react";
 
 import { crawlNow, type CrawlState } from "@/app/news/actions";
+import { button } from "@/components/ui";
 
 export function CrawlNowButton() {
   const [state, action, pending] = useActionState<CrawlState>(crawlNow, null);
@@ -14,8 +16,9 @@ export function CrawlNowButton() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink disabled:opacity-60"
+        className={button.secondary}
       >
+        <RefreshCw aria-hidden className={`size-4 ${pending ? "animate-spin" : ""}`} />
         {pending ? "Đang gửi yêu cầu" : "Thu thập ngay"}
       </button>
     </form>

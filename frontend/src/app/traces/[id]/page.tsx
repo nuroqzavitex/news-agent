@@ -1,3 +1,4 @@
+import { ArrowLeft, Clock, ListTree, Users, Waypoints } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ApiUnreachableNotice } from "@/components/api-error";
+import { Badge, button, PageHeader, Panel, StatTile } from "@/components/ui";
 import { api, ApiUnreachable, type MessageOut, type TraceEvent } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 
@@ -13,10 +15,11 @@ export const metadata: Metadata = { title: "Trace" };
 export default function TracePage({ params }: PageProps<"/traces/[id]">) {
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/messages" className="text-sm font-medium text-action hover:underline">
+      <Link href="/messages" className={`${button.link} self-start`}>
+        <ArrowLeft aria-hidden className="size-4" />
         Về nhật ký message
       </Link>
-      <Suspense fallback={<div aria-hidden className="h-96 rounded-lg bg-surface" />}>
+      <Suspense fallback={<div aria-hidden className="h-96 animate-pulse rounded-xl bg-line/60" />}>
         <Trace params={params} />
       </Suspense>
     </div>
@@ -77,28 +80,38 @@ async function Trace({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">Trace trong {total.toLocaleString("vi-VN")} ms</h1>
-        <p className="mt-1 text-sm text-muted">
-          <code>{id}</code>, bắt đầu {formatDateTime(new Date(t0).toISOString())}, {Math.max(agents.size, 1)} agent tham
-          gia
-        </p>
+      <PageHeader
+        icon={Waypoints}
+        title="Trace"
+        description={
+          <>
+            <code className="text-ink">{id}</code>, bắt đầu {formatDateTime(new Date(t0).toISOString())}
+          </>
+        }
+      />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatTile icon={Clock} tone="blue" label="Tổng thời gian" value={`${total.toLocaleString("vi-VN")} ms`} />
+        <StatTile icon={Users} tone="teal" label="Agent tham gia" value={String(Math.max(agents.size, 1))} />
+        <StatTile
+          icon={ListTree}
+          tone={events.some((e) => NOTABLE.has(e.event)) ? "amber" : "violet"}
+          label="Sự kiện"
+          value={String(events.length)}
+          hint={`${events.filter((e) => NOTABLE.has(e.event)).length} sự kiện đáng chú ý`}
+        />
       </div>
 
       {bars.length > 0 && (
-        <section aria-labelledby="waterfall-title" className="rounded-lg border border-line bg-surface p-5">
-          <h2 id="waterfall-title" className="font-bold">
-            Message giữa các agent
-          </h2>
-          <ol className="mt-4 flex flex-col gap-2">
+        <Panel id="waterfall-title" icon={Waypoints} title="Message giữa các agent">
+          <ol className="flex flex-col gap-2">
             {bars.map((b, i) => (
               <li key={i} className="grid items-center gap-x-4 sm:grid-cols-[13rem_1fr]">
                 <span className="truncate text-sm">
                   <span className="font-medium">{b.label}</span> <span className="text-muted">{b.detail}</span>
                 </span>
-                <span className="group relative h-6 rounded-[4px] bg-paper">
+                <span className="group relative h-7 rounded-md bg-panel">
                   <span
-                    className={`absolute inset-y-1 min-w-1 rounded-[4px] ${b.failed ? "bg-warn" : "bg-action"}`}
+                    className={`absolute inset-y-1 min-w-1 rounded ${b.failed ? "bg-warn" : "bg-gradient-to-r from-action to-violet"}`}
                     style={{ left: `${pct(b.start)}%`, width: `${pct(b.end) - pct(b.start)}%` }}
                   />
                   <span className="pointer-events-none absolute -top-1 z-10 hidden -translate-y-full rounded-md border border-line bg-surface px-2 py-1 text-xs whitespace-nowrap shadow-sm group-hover:block"
@@ -113,21 +126,20 @@ async function Trace({ params }: { params: Promise<{ id: string }> }) {
             <span>0 ms</span>
             <span>{total.toLocaleString("vi-VN")} ms</span>
           </div>
-        </section>
+        </Panel>
       )}
 
-      <section aria-labelledby="events-title">
-        <h2 id="events-title" className="font-bold">
-          {events.length} sự kiện
-        </h2>
-        <ol className="mt-3 divide-y divide-line border-y border-line text-sm">
+      <Panel id="events-title" icon={ListTree} title={`${events.length} sự kiện`} bodyClassName="">
+        <ol className="divide-y divide-line text-sm">
           {events.map((e, i) => {
             const at = new Date(e.ts).getTime() - t0;
             const notable = NOTABLE.has(e.event);
             return (
-              <li key={i} className="grid gap-x-4 py-2 sm:grid-cols-[5rem_12rem_1fr]">
+              <li key={i} className={`grid items-start gap-x-4 gap-y-1 px-5 py-2.5 sm:grid-cols-[5rem_14rem_1fr] ${notable ? "bg-warn-soft/50" : ""}`}>
                 <span className="text-muted tabular-nums">+{at} ms</span>
-                <span className={notable ? "font-medium text-warn" : "font-medium"}>{e.event}</span>
+                <span>
+                  <Badge tone={notable ? "amber" : e.event.startsWith("msg.") ? "blue" : "slate"}>{e.event}</Badge>
+                </span>
                 <span className="break-words text-xs text-muted">
                   {Object.entries(e.attrs)
                     .filter(([, v]) => v !== null && v !== "")
@@ -138,7 +150,7 @@ async function Trace({ params }: { params: Promise<{ id: string }> }) {
             );
           })}
         </ol>
-      </section>
+      </Panel>
     </>
   );
 }

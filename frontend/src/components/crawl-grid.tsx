@@ -1,6 +1,9 @@
 import { connection } from "next/server";
 
+import { Radar } from "lucide-react";
+
 import { CrawlNowButton } from "@/components/crawl-now-button";
+import { Panel } from "@/components/ui";
 import { api, ApiUnreachable, type CrawlGrid as Grid } from "@/lib/api";
 import { formatAgo, formatHour } from "@/lib/format";
 
@@ -9,11 +12,11 @@ const HOURS = 24;
 /** On narrow screens only the most recent 12 hours are shown, so nothing needs horizontal scrolling. */
 const olderHalf = (i: number) => i < HOURS / 2;
 
-/** Cell colour: ink with opacity by volume; amber when most articles of the hour lack full text. */
+/** Cell colour: blue with opacity by volume; amber when most articles of the hour lack full text. */
 function cellStyle(count: number, partial: number, max: number): React.CSSProperties {
   if (count === 0) return {};
   const strength = 0.25 + 0.75 * Math.sqrt(count / max);
-  const colour = partial * 2 > count ? "var(--color-warn)" : "var(--color-ink)";
+  const colour = partial * 2 > count ? "var(--color-warn)" : "var(--color-action)";
   return { backgroundColor: `color-mix(in srgb, ${colour} ${Math.round(strength * 100)}%, transparent)` };
 }
 
@@ -31,15 +34,13 @@ export async function CrawlGrid() {
   const total = grid.sources.reduce((sum, s) => sum + s.counts.reduce((a, b) => a + b, 0), 0);
 
   return (
-    <section aria-labelledby="crawl-grid-title" className="rounded-lg border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="crawl-grid-title" className="font-bold">
-          {total.toLocaleString("vi-VN")} bài thu thập trong 24 giờ qua
-        </h2>
-        <CrawlNowButton />
-      </div>
-
-      <div className="relative mt-4 overflow-x-auto">
+    <Panel
+      id="crawl-grid-title"
+      icon={Radar}
+      title={`${total.toLocaleString("vi-VN")} bài thu thập trong 24 giờ qua`}
+      actions={<CrawlNowButton />}
+    >
+      <div className="relative overflow-x-auto">
         <table className="w-full table-fixed sm:min-w-[640px] border-separate border-spacing-[3px] text-sm">
           <caption className="sr-only">
             Số bài lưu được theo từng báo và từng giờ. Ô màu hổ phách: phần lớn bài trong giờ đó chỉ có tóm tắt.
@@ -74,7 +75,7 @@ export async function CrawlGrid() {
                   {source.counts.map((count, i) => (
                     <td
                       key={grid.hours[i]}
-                      className={`${olderHalf(i) ? "hidden sm:table-cell" : ""} h-6 rounded-[3px] bg-paper`}
+                      className={`${olderHalf(i) ? "hidden sm:table-cell" : ""} h-7 rounded-[4px] bg-panel`}
                       style={cellStyle(count, source.partial[i], max)}
                       title={`${source.name}, ${formatHour(grid.hours[i])}: ${count} bài${
                         source.partial[i] ? `, ${source.partial[i]} bài chỉ có tóm tắt` : ""
@@ -93,10 +94,10 @@ export async function CrawlGrid() {
           </tbody>
         </table>
       </div>
-    </section>
+    </Panel>
   );
 }
 
 export function CrawlGridFallback() {
-  return <div aria-hidden className="h-[268px] rounded-lg border border-line bg-surface" />;
+  return <div aria-hidden className="h-[300px] animate-pulse rounded-xl bg-line/60" />;
 }

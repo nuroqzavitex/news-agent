@@ -1,3 +1,4 @@
+import { Newspaper, SearchX, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -6,6 +7,7 @@ import { Suspense } from "react";
 import { ApiUnreachableNotice } from "@/components/api-error";
 import { ArticleList } from "@/components/article-list";
 import { SearchForm } from "@/components/search-form";
+import { Alert, EmptyState, PageHeader, Pagination } from "@/components/ui";
 import { api, ApiUnreachable, type SearchResult, type SourceOut } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Tin tức" };
@@ -20,16 +22,19 @@ const SENTIMENTS = ["positive", "neutral", "negative"];
 export default function NewsPage({ searchParams }: PageProps<"/news">) {
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-serif text-4xl font-semibold tracking-tight">Tin tức</h1>
-        <p className="mt-2 text-muted">
-          Tin agent thu thập từ 6 báo, cũng là dữ liệu agent dùng để trả lời agent khác. Tình hình thu thập theo giờ ở{" "}
-          <Link href="/" className="font-medium text-action hover:underline">
-            trang Tổng quan
-          </Link>
-          .
-        </p>
-      </div>
+      <PageHeader
+        icon={Newspaper}
+        title="Tin tức"
+        description={
+          <>
+            Tin agent thu thập từ 6 báo, cũng là dữ liệu agent dùng để trả lời agent khác. Tình hình thu thập theo giờ ở{" "}
+            <Link href="/" className="font-medium text-action hover:underline">
+              trang Tổng quan
+            </Link>
+            .
+          </>
+        }
+      />
       <Suspense fallback={<SearchForm />}>
         <SearchSection searchParams={searchParams as Promise<Params>} />
       </Suspense>
@@ -91,7 +96,7 @@ async function SearchSection({ searchParams }: { searchParams: Promise<Params> }
     <section aria-labelledby="results-title" className="flex flex-col gap-5">
       <SearchForm q={q} source={source} sentiment={sentiment} mode={mode} sources={sources} />
 
-      <h2 id="results-title" className="text-sm text-muted">
+      <h2 id="results-title" className="text-sm font-medium text-muted">
         {q
           ? `${result.count.toLocaleString("vi-VN")} bài khớp với “${q}”`
           : `${result.count.toLocaleString("vi-VN")} bài, mới nhất trước`}
@@ -99,41 +104,27 @@ async function SearchSection({ searchParams }: { searchParams: Promise<Params> }
       </h2>
 
       {q && mode !== "keyword" && result.mode_used === "keyword" && (
-        <p className="text-sm text-muted">
+        <Alert icon={Sparkles} tone="violet">
           Tìm theo ý nghĩa chưa sẵn sàng vì agent chưa có embedding, nên kết quả dưới đây chỉ khớp theo từ khóa.
-        </p>
+        </Alert>
       )}
 
       {result.results.length > 0 ? (
         <ArticleList items={result.results} sourceNames={sourceNames} now={new Date()} />
       ) : (
-        <p className="rounded-md border border-dashed border-line px-5 py-8 text-center text-muted">
-          {q
-            ? "Không có bài nào khớp. Thử từ khóa ngắn hơn hoặc bỏ lọc theo báo."
-            : "Chưa có bài nào. Bấm “Thu thập ngay” ở trên, bài đầu tiên sẽ xuất hiện sau khoảng một phút."}
-        </p>
+        <div className="rounded-xl border border-dashed border-line bg-surface">
+          <EmptyState icon={SearchX}>
+            {q
+              ? "Không có bài nào khớp. Thử từ khóa ngắn hơn hoặc bỏ lọc theo báo."
+              : "Chưa có bài nào. Bấm “Thu thập ngay” ở trang Tổng quan, bài đầu tiên sẽ xuất hiện sau khoảng một phút."}
+          </EmptyState>
+        </div>
       )}
 
       {pages > 1 && (
-        <nav aria-label="Phân trang" className="flex items-center justify-between text-sm">
-          {page > 1 ? (
-            <Link href={pageHref(page - 1)} className="font-medium text-action hover:underline">
-              Trang trước
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted">
-            Trang {page} / {pages}
-          </span>
-          {page < pages ? (
-            <Link href={pageHref(page + 1)} className="font-medium text-action hover:underline">
-              Trang sau
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
+        <div className="rounded-xl border border-line bg-surface">
+          <Pagination page={page} pages={pages} href={pageHref} className="" />
+        </div>
       )}
     </section>
   );

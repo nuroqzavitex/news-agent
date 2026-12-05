@@ -1,7 +1,10 @@
 "use client";
 
+import { Send } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
+
+import { button, field } from "@/components/ui";
 
 import { sendTestMessage, type TestCallState } from "./actions";
 
@@ -18,12 +21,12 @@ export function TestCall({ agentId, capabilities }: { agentId: string; capabilit
   const first = capabilities[0] ?? "";
   return (
     <details className="mt-2">
-      <summary className="cursor-pointer text-sm font-medium text-action">Gửi message thử</summary>
+      <summary className="cursor-pointer py-1 text-sm font-medium text-action">Gửi message thử</summary>
       <form action={action} className="mt-3 flex flex-col gap-2">
         <input type="hidden" name="agent_id" value={agentId} />
         <label className="text-xs text-muted">
           Capability
-          <select name="capability" defaultValue={first} className="mt-1 block w-full rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink">
+          <select name="capability" defaultValue={first} className={`mt-1 block ${field} py-2`}>
             {capabilities.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -35,14 +38,15 @@ export function TestCall({ agentId, capabilities }: { agentId: string; capabilit
             name="payload"
             rows={2}
             defaultValue={EXAMPLE_PAYLOAD[first] ?? "{}"}
-            className="mt-1 block w-full rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-xs text-ink"
+            className={`mt-1 block ${field} py-2 font-mono text-xs`}
           />
         </label>
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-ink disabled:opacity-60"
+          className={`${button.secondary} self-start`}
         >
+          <Send aria-hidden className="size-4" />
           {pending ? "Đang gửi" : `Gửi tới ${agentId}`}
         </button>
         <div role="status" className="text-xs">
@@ -61,7 +65,7 @@ export function TestCall({ agentId, capabilities }: { agentId: string; capabilit
                   : `Thất bại sau ${state.result.attempts} lần thử: ${state.result.error}`}
               </p>
               {state.result.payload && (
-                <pre className="max-h-40 overflow-auto rounded-md bg-paper p-2">
+                <pre className="max-h-40 overflow-auto rounded-lg bg-sidebar p-3 text-[#cfd8ee]">
                   {JSON.stringify(state.result.payload, null, 2)}
                 </pre>
               )}

@@ -48,7 +48,7 @@ export function RequestsChart({ points }: { points: Point[] }) {
   return (
     <figure className="relative">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-bold">Request nhận được</span>
+        <span className="text-sm font-semibold">Request nhận được</span>
         <span className="flex gap-4 text-xs text-muted">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="size-2.5 rounded-sm bg-action" /> thành công
@@ -60,14 +60,14 @@ export function RequestsChart({ points }: { points: Point[] }) {
       </figcaption>
       <div className="relative mt-3" onMouseLeave={() => setHover(null)}>
         <span className="absolute -top-1 left-0 text-xs text-muted">{max}</span>
-        <div aria-hidden className="flex h-32 items-end gap-[2px] border-b border-line pt-4">
+        <div aria-hidden className="flex h-44 items-end gap-[2px] border-b border-line pt-4">
           {points.map((p, i) => {
             const ok = p.requests - p.errors;
             return (
               <div
                 key={p.start}
                 onMouseEnter={() => setHover(i)}
-                className={`flex h-full flex-1 flex-col justify-end gap-[2px] ${hover === i ? "bg-paper" : ""}`}
+                className={`flex h-full flex-1 flex-col justify-end gap-[2px] ${hover === i ? "bg-action-soft/60" : ""}`}
               >
                 {p.errors > 0 && (
                   <div className="rounded-t-[4px] bg-warn" style={{ height: `${(p.errors / max) * 100}%` }} />
@@ -122,18 +122,18 @@ export function LatencyChart({ points }: { points: Point[] }) {
   const sparse = values.filter((v) => v !== null).length <= 6;
   return (
     <figure className="relative">
-      <figcaption className="font-bold">Độ trễ p95 (ms)</figcaption>
+      <figcaption className="text-sm font-semibold">Độ trễ p95 (ms)</figcaption>
       <div className="relative mt-3" onMouseLeave={() => setHover(null)}>
         <span className="absolute -top-1 left-0 text-xs text-muted">{max}</span>
-        <div className="relative h-32 border-b border-line pt-4">
+        <div className="relative h-44 border-b border-line pt-4">
           <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="size-full overflow-visible">
             {segments.map((d) => (
               <path
                 key={d}
                 d={d}
                 fill="none"
-                stroke="var(--color-action)"
-                strokeWidth={2}
+                stroke="var(--color-violet)"
+                strokeWidth={2.5}
                 vectorEffect="non-scaling-stroke"
                 strokeLinejoin="round"
               />
@@ -155,7 +155,7 @@ export function LatencyChart({ points }: { points: Point[] }) {
               <span
                 key={points[i].start}
                 aria-hidden
-                className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-action"
+                className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-violet"
                 style={{ left: `${x(i)}%`, top: `calc(1rem + (100% - 1rem) * ${y(v) / 100})` }}
               />
             ) : null,

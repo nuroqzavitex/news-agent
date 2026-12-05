@@ -1,17 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #eef1f3;
+  --color-paper: #f4f6fa;
   --color-surface: #ffffff;
-  --color-panel: #f8f9fb;
-  --color-ink: #13233f;
-  --color-muted: #5a6880;
-  --color-line: #d9dee7;
-  --color-action: #2450e0;
-  --color-action-strong: #1a3cb0;
-  --color-warn: #b86e00;
-  --color-warn-soft: #fbf0dc;
-  --color-ok: #1f7a4d;
+  --color-panel: #f7f8fb;
+  --color-ink: #0f1a2e;
+  --color-muted: #5f6b82;
+  --color-line: #e2e6ee;
+
+  /* Sidebar: deep ink blue, so the light content area has something to sit against. */
+  --color-sidebar: #0f1b33;
+  --color-sidebar-line: #1f2c47;
+  --color-sidebar-muted: #93a0bb;
+
+  --color-action: #2f54eb;
+  --color-action-strong: #1f3fc4;
+  --color-action-soft: #e9eeff;
+  --color-violet: #6d4ae0;
+  --color-violet-soft: #f0ebff;
+  --color-teal: #0e7f74;
+  --color-teal-soft: #e0f4f1;
+  --color-warn: #b25f00;
+  --color-warn-soft: #fdf0dc;
+  --color-ok: #1b7a4b;
+  --color-ok-soft: #e3f4ea;
+  --color-danger: #c02d2d;
+  --color-danger-soft: #fde9e9;
 
   /* Two voices: the news itself is set in a reading serif, the agent's own numbers and controls in a sans. */
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;

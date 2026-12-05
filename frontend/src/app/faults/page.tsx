@@ -1,3 +1,4 @@
+import { Bot, Container, FlaskConical, LogOut, Server, ShieldOff, Terminal } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ApiUnreachableNotice } from "@/components/api-error";
+import { Alert, Badge, button, EmptyState, IconChip, PageHeader, Panel } from "@/components/ui";
 import { AdminUnauthorized, adminJson } from "@/lib/admin";
 import { ApiUnreachable, type FaultState, type MockAgentState } from "@/lib/api";
 
@@ -21,21 +23,29 @@ const CONTAINER_FAULTS = [
 
 export default function FaultsPage() {
   return (
-    <div className="flex max-w-4xl flex-col gap-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight">Fault lab</h1>
-          <p className="mt-1 text-sm text-muted">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        icon={FlaskConical}
+        title="Fault lab"
+        description={
+          <>
             Bật lỗi giả lập theo bảng §9 của spec, rồi hỏi agent ở trang{" "}
-            <Link href="/ask" className="font-medium text-action hover:underline">Hỏi agent</Link> và xem trace để thấy
-            retry, failover và fallback.
-          </p>
-        </div>
-        <form action={logout}>
-          <button type="submit" className="text-sm font-medium text-action hover:underline">Đăng xuất</button>
-        </form>
-      </div>
-      <Suspense fallback={<div aria-hidden className="h-96 rounded-lg border border-line bg-surface" />}>
+            <Link href="/ask" className="font-medium text-action hover:underline">
+              Hỏi agent
+            </Link>{" "}
+            và xem trace để thấy retry, failover và fallback.
+          </>
+        }
+        actions={
+          <form action={logout}>
+            <button type="submit" className={button.secondary}>
+              <LogOut aria-hidden className="size-4" />
+              Đăng xuất
+            </button>
+          </form>
+        }
+      />
+      <Suspense fallback={<div aria-hidden className="h-96 animate-pulse rounded-xl bg-line/60" />}>
         <Lab />
       </Suspense>
     </div>
@@ -60,48 +70,56 @@ async function Lab() {
   return (
     <>
       {!faults.enabled && (
-        <p role="alert" className="rounded-md border border-warn/40 bg-warn-soft px-5 py-3 text-sm">
+        <Alert icon={ShieldOff} tone="amber">
           Lỗi giả lập đang tắt (FAULTS_ENABLED=false). Bật trong .env khi cần demo.
-        </p>
+        </Alert>
       )}
-      <section aria-labelledby="self-title" className="rounded-lg border border-line bg-surface p-5">
-        <h2 id="self-title" className="font-bold">Agent này và hạ tầng nó dùng</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">
-          {faults.active.length ? `Đang bật ${faults.active.length} lỗi.` : "Không có lỗi nào đang bật."}
-        </p>
+      <Panel
+        id="self-title"
+        icon={Server}
+        title="Agent này và hạ tầng nó dùng"
+        actions={
+          <Badge tone={faults.active.length ? "amber" : "green"} dot>
+            {faults.active.length ? `Đang bật ${faults.active.length} lỗi` : "Không có lỗi nào"}
+          </Badge>
+        }
+      >
         <AgentFaultsForm config={faults.config} enabled={faults.enabled} />
-      </section>
+      </Panel>
 
-      <section aria-labelledby="mocks-title" className="rounded-lg border border-line bg-surface p-5">
-        <h2 id="mocks-title" className="font-bold">Agent giả lập của nhóm khác</h2>
+      <Panel id="mocks-title" icon={Bot} title="Agent giả lập của nhóm khác" bodyClassName="">
         {mocks.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">
+          <EmptyState icon={Bot}>
             Chưa có mock agent nào. Chạy với COMPOSE_PROFILES=mock và LOCAL_REGISTRY_FILE=local_registry.mock.yaml.
-          </p>
+          </EmptyState>
         ) : (
-          <div className="mt-2 divide-y divide-line">
+          <div className="divide-y divide-line">
             {mocks.map((m) => (
               <MockFaultForm key={m.agent_id} mock={m} enabled={faults.enabled} />
             ))}
           </div>
         )}
-      </section>
+      </Panel>
 
-      <section aria-labelledby="containers-title">
-        <h2 id="containers-title" className="font-bold">Lỗi ở mức container</h2>
-        <p className="mt-1 text-sm text-muted">Dashboard không điều khiển Docker; chạy các lệnh này ở thư mục gốc dự án.</p>
-        <ul className="mt-3 divide-y divide-line border-y border-line">
+      <Panel id="containers-title" icon={Container} title="Lỗi ở mức container" bodyClassName="">
+        <p className="border-b border-line px-5 py-3 text-sm text-muted">
+          Dashboard không điều khiển Docker; chạy các lệnh này ở thư mục gốc dự án.
+        </p>
+        <ul className="divide-y divide-line">
           {CONTAINER_FAULTS.map((f) => (
-            <li key={f.what} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[14rem_1fr]">
-              <span className="text-sm font-medium">{f.what}</span>
-              <span className="text-sm">
-                <code className="rounded bg-surface px-1.5 py-0.5 text-xs">{f.command}</code>
-                <span className="mt-1 block text-xs text-muted">{f.see}</span>
-              </span>
+            <li key={f.what} className="flex gap-3 px-5 py-4">
+              <IconChip icon={Terminal} tone="slate" size="sm" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{f.what}</p>
+                <code className="mt-1.5 inline-block rounded-md bg-sidebar px-2 py-1 font-mono text-xs text-[#cfd8ee]">
+                  $ {f.command}
+                </code>
+                <p className="mt-1.5 text-xs text-muted">{f.see}</p>
+              </div>
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
     </>
   );
 }

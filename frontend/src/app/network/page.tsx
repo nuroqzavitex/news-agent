@@ -1,8 +1,10 @@
+import { Bot, Network as NetworkIcon, Share2, WifiOff } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ApiUnreachableNotice } from "@/components/api-error";
+import { Alert, Badge, EmptyState, IconChip, PageHeader, Panel } from "@/components/ui";
 import { api, ApiUnreachable, type Network } from "@/lib/api";
 import { formatAgo } from "@/lib/format";
 
@@ -15,8 +17,12 @@ const WINDOW_MINUTES = 60;
 export default function NetworkPage() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight">Mạng agent</h1>
-      <Suspense fallback={<div aria-hidden className="h-[480px] rounded-lg border border-line bg-surface" />}>
+      <PageHeader
+        icon={NetworkIcon}
+        title="Mạng agent"
+        description="Các agent khác mà agent này tìm thấy qua Registry và lượng message trao đổi với từng agent trong giờ qua."
+      />
+      <Suspense fallback={<div aria-hidden className="h-[480px] animate-pulse rounded-xl bg-line/60" />}>
         <NetworkView />
       </Suspense>
     </div>
@@ -76,25 +82,33 @@ async function NetworkView() {
   return (
     <>
       {!data.registry_ok && (
-        <p role="alert" className="rounded-md border border-warn/40 bg-warn-soft px-5 py-3 text-sm">
+        <Alert icon={WifiOff} tone="amber">
           Không kết nối được Registry. Danh sách dưới đây là các agent đã biết từ trước, lấy từ bộ nhớ đệm.
-        </p>
+        </Alert>
       )}
-      <section aria-labelledby="graph-title" className="rounded-lg border border-line bg-surface p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="graph-title" className="font-bold">
-            Message trong {WINDOW_MINUTES} phút qua
-          </h2>
+      <Panel
+        id="graph-title"
+        icon={Share2}
+        title={`Message trong ${WINDOW_MINUTES} phút qua`}
+        bodyClassName="bg-[radial-gradient(circle_at_center,var(--color-action-soft)_0,transparent_60%)] p-5"
+        actions={
           <p className="flex gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="h-0.5 w-5 bg-ink/60" /> không lỗi
+              <span aria-hidden className="h-1 w-5 rounded-full bg-action" /> không lỗi
             </span>
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="h-0.5 w-5 bg-warn" /> có message lỗi
+              <span aria-hidden className="h-1 w-5 rounded-full bg-warn" /> có message lỗi
             </span>
           </p>
-        </div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-labelledby="graph-desc">
+        }
+      >
+        <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-3xl" role="img" aria-labelledby="graph-desc">
+          <defs>
+            <linearGradient id="self-fill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="var(--color-action)" />
+              <stop offset="1" stopColor="var(--color-violet)" />
+            </linearGradient>
+          </defs>
           <desc id="graph-desc">
             {nodes.length - 1} agent quanh {center.id}. Đường càng dày thì càng nhiều message. Chi tiết ở bảng bên dưới.
           </desc>
@@ -109,21 +123,21 @@ async function NetworkView() {
                   y1={center.y}
                   x2={node.x}
                   y2={node.y}
-                  stroke={e.failed ? "var(--color-warn)" : "var(--color-ink)"}
-                  strokeOpacity={e.failed ? 1 : 0.6}
+                  stroke={e.failed ? "var(--color-warn)" : "var(--color-action)"}
+                  strokeOpacity={e.failed ? 0.9 : 0.55}
                   strokeWidth={1.5 + (3.5 * total) / maxMessages}
                   strokeLinecap="round"
                 />
                 <line x1={center.x} y1={center.y} x2={node.x} y2={node.y} stroke="transparent" strokeWidth={16} />
                 <text
-                  x={(center.x + node.x) / 2}
-                  y={(center.y + node.y) / 2 - 6}
+                  x={center.x + (node.x - center.x) * 0.42}
+                  y={center.y + (node.y - center.y) * 0.42 - 6}
                   textAnchor="middle"
                   stroke="var(--color-surface)"
                   strokeWidth={4}
                   paintOrder="stroke"
                   strokeLinejoin="round"
-                  className="fill-muted text-[11px]"
+                  className="fill-ink text-[12px] font-semibold"
                 >
                   {total}
                 </text>
@@ -135,12 +149,13 @@ async function NetworkView() {
           })}
           {nodes.map((n) => (
             <g key={n.id}>
+              {n.self && <circle cx={n.x} cy={n.y} r={42} fill="var(--color-action)" opacity={0.12} />}
               <circle
                 cx={n.x}
                 cy={n.y}
                 r={n.self ? 30 : 20}
-                fill={n.self ? "var(--color-action)" : "var(--color-surface)"}
-                stroke={n.known ? "var(--color-ink)" : "var(--color-line)"}
+                fill={n.self ? "url(#self-fill)" : n.known ? "var(--color-teal-soft)" : "var(--color-surface)"}
+                stroke={n.self ? "none" : n.known ? "var(--color-teal)" : "var(--color-muted)"}
                 strokeWidth={2}
                 strokeDasharray={n.known ? undefined : "4 3"}
               />
@@ -153,41 +168,66 @@ async function NetworkView() {
             </g>
           ))}
         </svg>
-      </section>
+      </Panel>
 
-      <section aria-labelledby="agents-title">
-        <h2 id="agents-title" className="font-bold">
+      <section aria-labelledby="agents-title" className="flex flex-col gap-3">
+        <h2 id="agents-title" className="text-sm font-semibold">
           {data.nodes.length - 1} agent khác đã biết
         </h2>
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {data.nodes
-            .filter((n) => !n.is_self)
-            .map((n) => {
-              const edge = edges.find((e) => e.peer === n.agent_id);
-              return (
-                <li key={n.agent_id} className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[14rem_1fr]">
-                  <div>
-                    <p className="font-medium">{n.agent_id}</p>
+        {data.nodes.length <= 1 ? (
+          <div className="rounded-xl border border-dashed border-line bg-surface">
+            <EmptyState icon={Bot}>Chưa tìm thấy agent nào khác trong Registry.</EmptyState>
+          </div>
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {data.nodes
+              .filter((n) => !n.is_self)
+              .map((n) => {
+                const edge = edges.find((e) => e.peer === n.agent_id);
+                return (
+                  <li
+                    key={n.agent_id}
+                    className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(15,26,46,0.04)]"
+                  >
+                    <div className="flex items-start gap-3">
+                      <IconChip icon={Bot} tone="teal" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{n.agent_id}</p>
+                        <p className="text-xs text-muted">
+                          {n.domain}, {n.source === "cache" ? "từ bộ nhớ đệm" : "từ Registry"}
+                        </p>
+                      </div>
+                      {edge ? (
+                        <Badge tone={edge.failed ? "amber" : "green"} dot>
+                          {edge.failed ? `${edge.failed} lỗi` : "ổn định"}
+                        </Badge>
+                      ) : (
+                        <Badge>chưa liên lạc</Badge>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {n.capabilities.map((c) => (
+                        <Badge key={c} tone="blue">
+                          {c}
+                        </Badge>
+                      ))}
+                    </div>
+                    <p className="truncate font-mono text-xs text-muted" title={n.endpoint}>
+                      {n.endpoint}
+                    </p>
                     <p className="text-xs text-muted">
-                      {n.domain}, {n.source === "cache" ? "từ bộ nhớ đệm" : "từ Registry"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm">
-                      {n.capabilities.join(", ")}
-                      <span className="text-muted"> tại {n.endpoint}</span>
-                    </p>
-                    <p className={`text-xs ${edge?.failed ? "font-medium text-warn" : "text-muted"}`}>
                       {edge
-                        ? `${edge.out} message gửi đi, ${edge.failed} lỗi, lần cuối ${formatAgo(lastSeen.get(n.agent_id), now)}`
+                        ? `${edge.out} message gửi đi, ${edge.in} nhận về, lần cuối ${formatAgo(lastSeen.get(n.agent_id), now)}`
                         : `Chưa trao đổi message trong ${WINDOW_MINUTES} phút qua`}
                     </p>
-                    <TestCall agentId={n.agent_id} capabilities={n.capabilities} />
-                  </div>
-                </li>
-              );
-            })}
-        </ul>
+                    <div className="border-t border-line pt-1">
+                      <TestCall agentId={n.agent_id} capabilities={n.capabilities} />
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
       </section>
     </>
   );
