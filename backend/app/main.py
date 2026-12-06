@@ -17,6 +17,7 @@ from app.agent.client import AgentClient
 from app.agent.coordinator import Coordinator
 from app.agent.dedup import Dedup
 from app.agent.handler import MessageHandler
+from app.agent.inbox import BrokerInbox
 from app.api import agent_routes
 from app.api.ui_routes import admin, articles, coordination, observability
 from app.db.repositories import SqlMessageLog, SqlTraceSink
@@ -69,6 +70,8 @@ def build_state(settings: Settings) -> AppState:
         capability_timeout_s=settings.capability_timeout_s,
         deps=deps,
     )
+    # Through the broker a reply takes seconds (contract §8.2), so the per-call limits are wider there.
+    via_broker = infra.pull_broker is not None
     client = AgentClient(
         agent_id=settings.agent_id,
         registry=infra.registry,
@@ -78,9 +81,10 @@ def build_state(settings: Settings) -> AppState:
         message_log=message_log,
         sessions=sessions,
         redis=redis,
-        call_timeout_s=settings.agent_call_timeout_s,
+        call_timeout_s=settings.broker_call_timeout_s if via_broker else settings.agent_call_timeout_s,
         retries=settings.agent_call_retries,
-        deadline_s=settings.agent_call_deadline_s,
+        deadline_s=settings.broker_call_deadline_s if via_broker else settings.agent_call_deadline_s,
+        envelope_token=not via_broker,
     )
     memory = KnowledgeStore(sessions)
     coordinator = Coordinator(
@@ -120,13 +124,18 @@ async def _heartbeat_loop(state: AppState) -> None:
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     state: AppState = app.state.agent
-    task = asyncio.create_task(_heartbeat_loop(state))
+    tasks = [asyncio.create_task(_heartbeat_loop(state))]
+    if state.infra.pull_broker is not None:
+        inbox = BrokerInbox(state.infra.pull_broker, state.handler, concurrency=state.settings.broker_concurrency)
+        tasks.append(asyncio.create_task(inbox.run()))
     try:
         yield
     finally:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         await state.http.aclose()
         await state.redis.aclose()
         await state.engine.dispose()

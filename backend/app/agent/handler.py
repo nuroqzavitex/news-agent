@@ -82,7 +82,9 @@ class MessageHandler:
         self._timeout = capability_timeout_s
         self._deps = deps or {}
 
-    async def handle(self, raw: Any) -> HandleResult:
+    async def handle(self, raw: Any, *, sender_verified: bool = False) -> HandleResult:
+        """`sender_verified`: the message came from the broker, which checks `from` against the sender's JWT
+        (contract §4), so there is no token in the envelope to check here."""
         started = time.monotonic()
         try:
             env = Envelope.model_validate(raw)
@@ -93,7 +95,7 @@ class MessageHandler:
                                 from_agent=env.from_, capability=env.capability)
 
         # 1. Xác thực
-        rejection = await self._authenticate(env)
+        rejection = None if sender_verified else await self._authenticate(env)
         if rejection is not None:
             await self._trace.event("msg.rejected", trace_id=env.trace_id, message_id=env.message_id,
                                     reason=rejection)

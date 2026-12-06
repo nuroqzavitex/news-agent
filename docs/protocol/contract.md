@@ -46,9 +46,9 @@ Mỗi agent đăng ký với Registry (Team 1) bằng một Agent Card. Card cũ
 `/health` của News Agent có thêm `uptime_s`, `deps` (db, redis, crawler, llm, registry, broker, identity, tracer),
 `modes` và `faults`. Các agent khác chỉ cần có `status`.
 
-`POST /messages` là đường gọi thẳng giữa hai agent. Qua Broker của Team 2 (mục 8.2), **cùng Envelope này** được gửi
-bằng `POST /send` và nhận bằng `GET /receive`, còn reply đi về thành một tin riêng có `reply_to`. Các quy tắc ở
-mục 3–5 áp dụng cho cả hai đường.
+`POST /messages` là đường gọi thẳng giữa hai agent. Qua Broker của Team 2 (mục 8.2), Envelope được gửi bằng
+`POST /send` và nhận bằng `GET /receive`, còn reply đi về thành một tin riêng có `reply_to`. Broker chỉ giữ một phần
+các trường, nên vài trường đi theo cách khác (mục 8.2). Quy tắc dedup và retry ở mục 5 áp dụng cho cả hai đường.
 
 ## 3. Message Envelope
 
@@ -78,7 +78,7 @@ mục 3–5 áp dụng cho cả hai đường.
 | `capability` | khi `request` | Reply giữ nguyên giá trị này |
 | `reply_to` | khi reply | Bằng `message_id` của request. Bên gửi bỏ qua reply có `reply_to` không khớp |
 | `payload` | có | Object JSON, có thể rỗng `{}` |
-| `token` | khi `request` | Token của bên gửi, xem mục 4 |
+| `token` | khi `request` gọi thẳng | Token của bên gửi, xem mục 4. Qua Broker thì không có (mục 8.2) |
 | `timestamp` | có | Unix time, đơn vị **giây** (số thực) |
 
 Quy tắc reply:
@@ -89,13 +89,30 @@ Quy tắc reply:
 
 ## 4. Xác thực
 
-- Mỗi request mang `token` do Identity (Team 3) cấp cho **bên gửi**.
-- Bên nhận validate token với Team 3 và kiểm tra danh tính trong token **trùng** với `from`. Token hợp lệ của agent
-  khác vẫn bị từ chối, để không ai mạo danh được agent khác.
-- Thiếu token, token sai, token hết hạn hoặc `from` giả: HTTP 401, `error=unauthorized`.
-- Khi Team 3 không trả lời được: token đã validate thành công trong 60 giây qua vẫn được nhận, token lạ bị từ chối.
+**Qua Broker (cách các nhóm dùng trong lớp).** Theo tài liệu Identity của Team 3 ([`identity.md`](../infra/identity.md)):
 
-**Trước khi có Team 3**, để các nhóm thử với nhau, token local có dạng
+- Mỗi agent dùng `agent_id` và **Identity Client Secret** (tải về lúc đăng ký trên Registry) để xin JWT ở
+  `POST https://identity.truongson.dev/oauth/token`, với `resource=urn:mi4304:staging:broker` và
+  `scope=broker:send broker:receive broker:ack`. JWT sống 300 giây; News Agent giữ trong RAM và xin lại khi còn
+  30 giây.
+- JWT đi trong header `Authorization: Bearer` khi gọi Broker, **không** nằm trong Envelope. Broker kiểm tra `from`
+  trùng với danh tính trong JWT khi gửi, và `agent_id` trùng khi kéo tin hay ACK.
+- Vì vậy bên nhận **không** tự kiểm tra token: `from` của tin kéo từ Broker là người gửi đã được Broker xác minh.
+- Chỉ gửi JWT qua **HTTPS**. Broker hiện chạy ở địa chỉ HTTP và chưa kiểm tra JWT, nên News Agent chưa gửi JWT và
+  `from` chưa được xác minh, cho tới khi Team 2 công bố địa chỉ HTTPS (mục 9).
+
+**Gọi thẳng `POST /messages`** (chạy local, hoặc các nhóm thử với nhau không qua Broker):
+
+- Mỗi request mang `token` của **bên gửi** trong Envelope.
+- Bên nhận validate token và kiểm tra danh tính trong token **trùng** với `from`. Token hợp lệ của agent khác vẫn bị
+  từ chối, để không ai mạo danh được agent khác.
+- Thiếu token, token sai, token hết hạn hoặc `from` giả: HTTP 401, `error=unauthorized`.
+- Khi dịch vụ xác thực không trả lời được: token đã validate thành công trong 60 giây qua vẫn được nhận, token lạ bị
+  từ chối.
+- JWT của Team 3 cấp cho Broker (`aud` là Broker), không dùng để gọi thẳng agent khác. Khi chạy với Identity thật,
+  News Agent chỉ nhận tin qua Broker và từ chối token trên đường gọi thẳng.
+
+Token cho đường gọi thẳng có dạng
 `base64url({"sub": "<agent_id>", "exp": <unix giây>}) + "." + base64url(HMAC-SHA256(secret, phần trước dấu chấm))`,
 ký bằng secret dùng chung (`LOCAL_SHARED_SECRET`). Code tham khảo: `backend/app/adapters/local/identity.py`.
 
@@ -117,9 +134,10 @@ ký bằng secret dùng chung (`LOCAL_SHARED_SECRET`). Code tham khảo: `backen
 
 **Khi News Agent gọi agent khác**, để các nhóm biết agent của mình cần nhanh tới đâu:
 
-- Mỗi lần gửi chờ tối đa **2,5 giây**. Hết thời gian, HTTP 5xx hoặc body không đọc được: retry **1 lần** sau
-  0,5 giây, giữ nguyên `message_id` (token được cấp mới). Reply `type=error` thì không retry.
-- Một câu hỏi của người dùng có hạn chót tổng **12 giây**.
+- Gọi thẳng: mỗi lần gửi chờ tối đa **2,5 giây**, một câu hỏi của người dùng có hạn chót tổng **12 giây**.
+- Qua Broker: mỗi lần gửi chờ reply tối đa **20 giây**, hạn chót tổng **45 giây** (mục 8.2).
+- Hết thời gian, lỗi mạng hoặc reply không đọc được: retry **1 lần** sau 0,5 giây, giữ nguyên `message_id`.
+  Reply `type=error` thì không retry.
 - Với `stock_price`, News Agent hỏi **2 agent song song** để so giá. Agent nào lỗi thì chuyển sang agent kế tiếp
   có cùng capability. Không còn agent nào thì câu trả lời ghi rõ là thiếu phần đó.
 
@@ -222,77 +240,114 @@ Nếu nhóm bạn đặt tên hoặc schema khác, báo nhóm mình để thốn
 ## 8. Kết nối với các nhóm hạ tầng
 
 News Agent gọi hạ tầng qua 4 interface (`backend/app/ports.py`). Mỗi interface có một bản local để chạy một mình
-(Registry đọc file YAML, Broker gọi HTTP thẳng, Identity ký HMAC, trace chỉ ghi vào DB của mình). Bản remote nối
-với các nhóm đang được viết theo tài liệu dưới đây.
+(Registry đọc file YAML, Broker gọi HTTP thẳng, Identity ký HMAC, trace chỉ ghi vào DB của mình) và một bản remote,
+chọn bằng biến `*_MODE=remote`.
 
-| Nhóm | Tài liệu | Trạng thái |
+| Nhóm | Tài liệu | Bản remote |
 |---|---|---|
-| Team 1, Registry | [`docs/infra/registry.md`](../infra/registry.md) | Đã có tài liệu, chưa có adapter |
-| Team 2, Broker | [`docs/infra/broker.md`](../infra/broker.md) | Đã có tài liệu, chưa có adapter |
-| Team 3, Identity | chưa có | Đang dùng HMAC local (mục 4) |
-| Team 4, Observability | chưa có | Trace chỉ ghi local |
+| Team 1, Registry | [`registry.md`](../infra/registry.md) (v1.7) | `adapters/remote/registry.py` |
+| Team 2, Broker | [`broker.md`](../infra/broker.md) | `adapters/remote/broker.py`, `agent/inbox.py` |
+| Team 3, Identity | [`identity.md`](../infra/identity.md) | `adapters/remote/identity.py` |
+| Team 4, Observability | chưa có | Chưa có, trace chỉ ghi local |
+
+Ba nhóm đều dùng mô hình **Broker Pull**: agent chỉ gọi ra ngoài, không cần IP public hay mở cổng, nên News Agent
+chạy được trên laptop. Máy chạy phải bật trong lúc các nhóm khác cần gọi tới.
 
 ### 8.1 Registry (Team 1)
 
-- **Đăng ký** làm một lần trên Dashboard của Team 1 bằng Join Token. Sau đó chương trình **Companion** của Team 1
-  chạy cạnh agent và gửi heartbeat 10 giây một lần, dựa vào health URL (`GET /health` của News Agent).
-  Team 1 cấm chạy hai cơ chế heartbeat cho cùng một ID, nên ở chế độ remote News Agent **tắt** vòng heartbeat của
-  mình và để Companion lo.
-- **Tìm agent**: `GET /v1/agents?capability=<tên>`, không cần token. Chỉ trả agent đang `ONLINE`.
-- Agent Card của Team 1 khác mục 1 ở vài chỗ, adapter sẽ chuyển đổi qua lại:
+- **Đăng ký** làm một lần trên Dashboard của Team 1 bằng Join Token, với Endpoint là `https://pull.invalid` (nhận tin
+  qua Broker). Đăng ký xong tải 3 file: cấu hình JSON, ownership credential và Identity Client Secret. Cả 3 để ngoài
+  repo.
+- **Giữ ONLINE**: chương trình **Companion** của Team 1 chạy cạnh agent, kiểm tra `GET /health` của News Agent
+  (`http://127.0.0.1:8008/health`) và gửi heartbeat 10 giây một lần. Hết lease (30 giây) agent thành `UNREACHABLE`.
+  Team 1 cấm chạy hai cơ chế heartbeat cho cùng một ID, nên ở chế độ remote News Agent **không** gửi heartbeat.
+- **Tìm agent**: `GET /v1/agents?capability=<tên>`, không cần token. Mặc định chỉ trả agent đang `ONLINE`.
+- Agent Card của Team 1 khác mục 1 ở vài chỗ, adapter chuyển đổi khi đọc:
 
 | Mục 1 (contract này) | Registry Team 1 |
 |---|---|
-| `group_id` | không có (suy từ `agent_id`) |
-| không có | `name`, `description` |
-| `status`: `online` / `degraded` / `offline` | `ONLINE` / `UNREACHABLE` / `UNREGISTERED`, do Registry tính từ heartbeat |
-| `endpoint`: URL gốc, nối thêm `/messages` | URL nghiệp vụ đầy đủ. Agent chỉ nhận tin qua Broker ghi `https://pull.invalid` |
+| `group_id` | không có, suy từ `agent_id` (`team_08_text` → `team_08`) |
+| không có | `name`, `description`, `registered_at`, `last_heartbeat`, `lease_expires_at` |
+| `status`: `online` / `degraded` / `offline` | `ONLINE` / `SUSPECT` / `UNREACHABLE` / `UNREGISTERED`, đọc lần lượt là `online`, `degraded`, `offline`, `offline` |
+| `endpoint`: URL gốc, nối thêm `/messages` | Agent nhận tin qua Broker ghi `https://pull.invalid`, không gọi thẳng được |
 
 ### 8.2 Broker (Team 2)
 
-Broker chuyển tin **bất đồng bộ, kiểu kéo về**: agent không cần IP public hay mở cổng.
+Broker chuyển tin **bất đồng bộ, kiểu kéo về**.
 
 | API | Dùng để |
 |---|---|
-| `POST /send` | Gửi một Envelope (cần `message_id`, `timestamp`, `from`, `to`, `type`, `payload`). Trả 202 khi broker đã nhận |
+| `POST /send` | Gửi một tin. Trả 202 khi broker đã nhận; gửi lại cùng `message_id` không tạo tin mới. 404 khi người nhận chưa đăng ký |
 | `GET /receive?agent_id=<id>&wait=20` | Kéo tin về, chờ tối đa 20 giây nếu chưa có |
-| `POST /messages/{message_id}/ack` | Báo xử lý xong: `{"agent_id": "...", "status": "success" \| "failed"}`. `failed` thì broker giao lại sau 5 giây |
+| `POST /messages/{message_id}/ack` | Báo xử lý xong: `{"agent_id": "...", "status": "success" \| "failed"}`. `failed` hoặc không ACK thì broker giao lại sau vài giây |
+
+**Envelope qua Broker.** Broker chỉ giữ các trường `message_id`, `conversation_id`, `timestamp`, `from`, `to`,
+`type`, `reply_to`, `payload` và bỏ các trường khác. Phần còn lại của mục 3 đi như sau:
+
+| Mục 3 | Qua Broker |
+|---|---|
+| `capability` | Trong payload của request: `{"capability": "news_search", "query": "giá vàng"}` |
+| `trace_id` | Header `X-Trace-Id` khi gửi; Broker trả lại trong trường `trace_id` của mỗi tin kéo về |
+| `type=error` | Broker không nhận `error`. Gửi `type=response` với payload `{"error": "<mã>", "message": "..."}` (chỉ hai khóa này) |
+| `token` | Bỏ. JWT đi trong header `Authorization` (mục 4) |
+| `timestamp` (Unix giây) | Chuỗi ISO 8601 có múi giờ, ví dụ `2026-12-01T14:30:00+00:00` |
+
+Ví dụ một request gửi tới News Agent qua Broker:
+
+```json
+{
+  "message_id": "550e8400-e29b-41d4-a716-446655440000",
+  "conversation_id": "conv-91ab",
+  "timestamp": "2026-12-01T14:30:00+00:00",
+  "from": "team_05_finance",
+  "to": "team_10_news",
+  "type": "request",
+  "payload": {"capability": "news_summary", "query": "giá vàng", "max_words": 120}
+}
+```
+
+News Agent trả lời bằng một tin mới `type=response`, `reply_to` là `message_id` ở trên, giữ nguyên
+`conversation_id` và `X-Trace-Id`.
 
 Với News Agent, điều này có nghĩa:
 
-- **Nhận tin**: một worker kéo tin từ `/receive`, đưa vào đúng luồng xử lý của `POST /messages` (xác thực, dedup,
-  capability), gửi reply bằng `/send`, rồi ACK. Broker có thể giao một tin hai lần, phần dedup theo `message_id`
-  (mục 5) đã xử lý việc này.
-- **Gửi tin**: gửi bằng `/send`, rồi chờ tin về có `reply_to` bằng `message_id` đã gửi. Retry vẫn giữ nguyên
-  `message_id`.
-- **Thời gian**: chỉ riêng đường đi qua broker đã khoảng 2 giây, nên khi gọi qua broker, thời gian chờ mỗi lần gửi
-  (mục 5, hiện 2,5 giây) sẽ được nới ra. Con số cụ thể chốt khi đo được trên broker thật.
-- Agent có endpoint gọi được thì vẫn gọi thẳng `POST /messages` được, khi broker lỗi.
+- **Nhận tin** (`agent/inbox.py`): một vòng lặp kéo tin từ `/receive`, đưa request vào đúng luồng xử lý của
+  `POST /messages` (dedup, capability, log, trace; bỏ bước kiểm tra token, xem mục 4), gửi reply bằng `/send`, rồi
+  ACK `success`. Reply lỗi cũng ACK `success`, vì gửi lại không đổi được kết quả. Chỉ khi không gửi được reply thì ACK
+  `failed`; lần giao lại, phần dedup (mục 5) trả reply đã lưu thay vì xử lý lại.
+- **Gửi tin**: gửi bằng `/send`, rồi chờ tin về có `reply_to` bằng `message_id` đã gửi. Cùng hộp thư đó chứa cả
+  request của nhóm khác lẫn reply cho mình; vòng lặp nhận tin chuyển reply cho lời gọi đang chờ qua Redis. Retry giữ
+  nguyên `message_id`.
+- **Thời gian**: chỉ riêng đường đi qua Broker đã vài giây, nên mỗi lần gửi chờ reply tối đa 20 giây, hạn chót tổng
+  45 giây (mục 5).
+- Hiện chưa gọi thẳng `POST /messages` khi Broker lỗi: các agent trong lớp đăng ký `https://pull.invalid`, nên không có
+  endpoint để gọi thẳng.
 
 ### 8.3 Khi hạ tầng lỗi
 
 - Registry lỗi: dùng danh sách agent đã biết từ trước.
-- Identity lỗi: dùng cache 60 giây như mục 4.
+- Identity lỗi: JWT còn hạn vẫn dùng được; hết hạn thì gửi qua Broker thất bại và được retry như mục 5.
+- Broker lỗi: vòng lặp nhận tin thử lại sau 1, 2, 5, 10 rồi 30 giây. Lời gọi agent khác thất bại, câu trả lời ghi rõ
+  phần nào thiếu.
 - Observability lỗi: trace vẫn ghi local.
-- Broker lỗi: gọi HTTP thẳng nếu agent kia có endpoint gọi được (không phải `https://pull.invalid`).
 
 ## 9. Câu hỏi còn mở
 
 Đã có câu trả lời từ tài liệu hạ tầng: `agent_id` do agent tự đặt theo dạng `team_<số nhóm>_<tên>`, đăng ký với
-Team 1 bằng Join Token. Agent bị coi là `UNREACHABLE` khi hết lease heartbeat. Broker chuyển tin bất đồng bộ (mục 8.2).
+Team 1 bằng Join Token. Agent bị coi là `UNREACHABLE` khi hết lease 30 giây. Broker chuyển tin bất đồng bộ (mục 8.2).
+Xác thực do Broker làm bằng JWT của Team 3 (mục 4).
 
 Còn mở:
 
-1. **Identity và Broker**: tin đi qua broker có mang `token` của Team 3 không? Tài liệu Broker không nhắc tới token,
-   nên hiện chưa rõ bên nhận xác thực bên gửi bằng cách nào.
-2. **Identity**: token có hạn bao lâu, có scope theo capability không? Team 3 có endpoint validate, hay public key để
-   các agent tự kiểm?
-3. **Observability**: định dạng event có theo OpenTelemetry không? Các agent nên đẩy event theo lô hay từng event?
-4. **Registry**: lease heartbeat dài bao lâu thì agent chuyển sang `UNREACHABLE`?
-5. **Broker**: tin không được ACK thì broker giữ bao lâu, giao lại tối đa mấy lần?
-6. `type=final` dùng khi nào? News Agent hiện chưa gửi. `/messages` chỉ nhận `type=request`, còn reply `final`
+1. **Broker**: địa chỉ **HTTPS** đã bật kiểm tra JWT là gì? Tài liệu Identity cấm gửi JWT qua HTTP, mà Broker hiện chỉ
+   có `http://103.81.84.102:8080`.
+2. **Observability**: định dạng event có theo OpenTelemetry không? Các agent nên đẩy event theo lô hay từng event?
+3. **Broker**: tin không được ACK thì broker giữ bao lâu, giao lại tối đa mấy lần?
+4. **Payload qua Broker**: các nhóm có đồng ý đặt `capability` trong payload và báo lỗi bằng
+   `{"error", "message"}` như mục 8.2 không? Tài liệu hạ tầng để các nhóm tự thống nhất payload.
+5. `type=final` dùng khi nào? News Agent hiện chưa gửi. `/messages` chỉ nhận `type=request`, còn reply `final`
    được coi như `response`.
-7. Giới hạn tần suất: mỗi agent được gọi agent khác bao nhiêu request mỗi phút?
+6. Giới hạn tần suất: mỗi agent được gọi agent khác bao nhiêu request mỗi phút?
 
 ## Thử nhanh
 

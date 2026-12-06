@@ -17,13 +17,22 @@ class Settings(BaseSettings):
 
     # Hạ tầng (ports & adapters)
     registry_mode: Mode = "local"
-    registry_url: str = ""
+    registry_url: str = "https://103-180-134-53.sslip.io"
     local_registry_file: str = "local_registry.yaml"
     broker_mode: Mode = "local"
-    broker_url: str = ""
+    broker_url: str = "http://103.81.84.102:8080"
+    # Over the broker one call takes a send, the other agent's pull and work, and its reply: seconds, not
+    # milliseconds. These replace agent_call_timeout_s / agent_call_deadline_s when BROKER_MODE=remote.
+    broker_call_timeout_s: float = 20.0
+    broker_call_deadline_s: float = 45.0
+    broker_pull_wait_s: int = 20
+    broker_concurrency: int = 8
     identity_mode: Mode = "local"
-    identity_url: str = ""
+    identity_url: str = "https://identity.truongson.dev"
+    # The Identity Client Secret from Registry registration: either the value, or the path of the downloaded
+    # `.identity-secret` file (kept outside the repo).
     identity_client_secret: str = ""
+    identity_client_secret_file: str = ""
     local_shared_secret: str = "dev-shared-secret"
     tracer_mode: Mode = "local"
     tracer_url: str = ""

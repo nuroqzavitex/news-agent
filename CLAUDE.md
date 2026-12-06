@@ -27,8 +27,10 @@ questions by calling other agents in parallel. Spec: `docs/design/spec.md`. Cont
 
 - Ports and adapters: `app/ports.py` defines Registry, Broker, Identity, Tracer. `adapters/local/` implements them
   for standalone runs; `factory.py` picks local or remote from `*_MODE` and wraps them with fault switches.
-  Remote adapters for Teams 1–4 do not exist yet. The real Broker is asynchronous and pull-based and the Registry uses
-  a separate Companion for heartbeats (see contract §8), so the remote adapters are not drop-in HTTP calls.
+  Remote adapters exist for Teams 1–3 (`adapters/remote/`), not yet for Team 4. The real Broker is asynchronous and
+  pull-based: `agent/inbox.py` pulls our mailbox, runs requests through the handler (`sender_verified=True`, the
+  broker checks `from`) and hands replies to the waiting `PullBroker.send` through Redis. The Registry adapter only
+  discovers; Team 1's Companion does the heartbeats. Contract §8.2 lists how envelope fields travel over the broker.
 - Inbound: `agent/handler.py`: auth, principal must equal `from`, dedup by `message_id` (Redis), dispatch with
   timeout, message log, trace. Order matters.
 - Outbound: `agent/client.py`: discovery (Redis cache, then Registry, then `agent_cache` table), retry keeping the

@@ -71,7 +71,10 @@ class AgentClient:
         call_timeout_s: float = 2.5,
         retries: int = 1,
         deadline_s: float = 12.0,
+        envelope_token: bool = True,
     ) -> None:
+        """`envelope_token=False` when the broker carries authentication itself (contract §4): the JWT then goes
+        in the broker's Authorization header, and an identity hiccup must not fail a call that does not need it."""
         self.agent_id = agent_id
         self._registry = registry
         self._broker = broker
@@ -83,6 +86,7 @@ class AgentClient:
         self._call_timeout = call_timeout_s
         self._retries = retries
         self._deadline = deadline_s
+        self._envelope_token = envelope_token
 
     async def discover(self, capability: str, *, trace_id: str) -> list[AgentCard]:
         """Agents offering a capability, excluding this agent. Never raises because of the Registry."""
@@ -194,7 +198,8 @@ class AgentClient:
                 break
             attempts = attempt + 1
             try:
-                envelope.token = await self._identity.issue_token(self.agent_id)
+                if self._envelope_token:
+                    envelope.token = await self._identity.issue_token(self.agent_id)
                 await self._trace.event(
                     "broker.send", trace_id=trace_id, message_id=envelope.message_id,
                     to_agent=agent.agent_id, capability=capability, attempt=attempts,

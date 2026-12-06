@@ -67,6 +67,22 @@ Everything runs without a key, on non-LLM fallbacks:
 To enable it, set `GEMINI_API_KEY` in `.env` and run `docker compose up -d`. The `enricher` then processes existing
 articles too, 20 per batch with a 10-second pause (`ENRICH_INTERVAL_S`). `/health` reports `deps.llm`.
 
+## Join the class network
+
+The class infrastructure is pull-based: the agent only makes outgoing calls, so a laptop works (no public IP, no open
+port), as long as it stays on while other teams call it.
+
+1. Register `team_10_news` on the [Registry Dashboard](https://103-180-134-53.sslip.io/) with the Join Token from
+   Team 1: domain `news`, capabilities `news_search, news_summary, sentiment, trending_topics`, endpoint
+   `https://pull.invalid`. Download all three files it offers (JSON, `.credential`, `.identity-secret`) and keep them
+   **outside** the repository: the two keys are shown only once.
+2. In `.env`: `REGISTRY_MODE=remote`, `BROKER_MODE=remote`, `IDENTITY_MODE=remote`, and the Identity Client Secret in
+   `IDENTITY_CLIENT_SECRET`. Then `docker compose up -d`. The agent now pulls its broker mailbox (`agent/inbox.py`).
+3. Run Team 1's Companion with the JSON file and health URL `http://127.0.0.1:8008/health`, and keep it running; the
+   Dashboard should show `ONLINE`. Stop it with `Ctrl+C`, never with the Dashboard's unregister button.
+
+Details: [`docs/infra/`](docs/infra/) for each team's guide, and contract §4 and §8 for how we use them.
+
 ## Send a test message (acting as another agent)
 
 ```bash
@@ -160,7 +176,7 @@ frontend/src/
 backend/scripts/                         # send (test message), demo (spec §12 scenarios), mock_agent, seed, refetch
 docs/design/                             # spec (Vietnamese) and architecture decision records (adr/)
 docs/protocol/contract.md                # agent contract proposed to the class
-docs/infra/                              # other teams' infrastructure guides: Registry (Team 1), Broker (Team 2)
+docs/infra/                              # other teams' guides: Registry (Team 1), Broker (Team 2), Identity (Team 3)
 ```
 
 ## Roadmap
@@ -176,4 +192,5 @@ remote adapters.
 | 3. Coordination | Mock agents (finance ×2, weather), `AgentClient` (retry, failover), coordinator, planner, `/ask`, knowledge memory | ✅ Done |
 | 4. Reliability & observability | Fault injection, spec §9 fault tests, metrics, admin login, `/`, `/messages` + traces, `/network`, `/faults` | ✅ Done |
 | 5. Demo ready | Scripted run of the 7 demo scenarios (spec §12), `docs/protocol/contract.md` | ✅ Done |
-| Later | Remote adapters for Teams 1–4, public deployment, real cross-team runs | — |
+| 6. Class network | Remote adapters for Registry, Broker (pull inbox) and Identity (JWT) | ✅ Done (Observability: waiting for Team 4's guide) |
+| Later | Real cross-team runs, HTTPS broker with JWT | — |
