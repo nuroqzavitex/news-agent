@@ -24,7 +24,8 @@ Thumbs.db
 # Playwright MCP screenshots / logs
 .playwright-mcp/
 
-# Registry and Identity keys downloaded at registration (keep them outside the repo anyway)
+# Registry and Identity keys downloaded at registration
+secret/
 *.credential
 *.identity-secret
 agent-team_*.json
