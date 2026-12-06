@@ -13,7 +13,7 @@ from app.agent.capabilities import CapabilityContext, capability
 from app.agent.capabilities._common import WINDOW_PATTERN, parse_window, trace_llm_call, trace_llm_fallback
 from app.db.models import Article
 from app.services.llm import GeminiClient, LLMError, LLMNotConfigured
-from app.services.search import parse_article_id
+from app.services.search import keyword_match, parse_article_id
 from app.services.sentiment import label_for, lexicon_sentiment, llm_sentiments
 
 log = logging.getLogger(__name__)
@@ -85,10 +85,10 @@ async def sentiment(p: SentimentPayload, ctx: CapabilityContext) -> dict[str, An
     else:
         window = p.window
         when = func.coalesce(Article.published_at, Article.crawled_at)
-        tsq = func.websearch_to_tsquery("simple", func.immutable_unaccent(p.query))
+        match, _ = keyword_match(p.query)
         query = (
             columns.where(
-                Article.tsv.op("@@")(tsq),
+                match,
                 Article.duplicate_of.is_(None),
                 when >= datetime.now(UTC) - parse_window(p.window),
             )

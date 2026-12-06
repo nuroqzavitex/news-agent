@@ -4,7 +4,14 @@ import httpx
 import pytest
 
 from app.agent.coordinator import ConflictingValue, StepResult, compose_from_template
-from app.agent.planner import extract_topic, find_location, find_ticker, make_plan, plan_by_rules
+from app.agent.planner import (
+    extract_topic,
+    find_location,
+    find_ticker,
+    make_plan,
+    plan_by_rules,
+    restore_diacritics,
+)
 from app.services.memory import comparable
 from tests.fake_gemini import FakeGemini
 
@@ -87,6 +94,24 @@ async def test_llm_plan_limits_steps():
 async def test_useless_llm_plan_falls_back_to_rules(text):
     plan = await make_plan("Giá vàng hôm nay?", llm=_llm_answering(text), known=KNOWN, timeout_s=1)
     assert plan.method == "rules" and plan.steps
+
+
+async def test_llm_keywords_get_the_question_diacritics_back():
+    answer = json.dumps({"steps": [{"capability": "news_search", "payload": {"query": "gia vang hom nay", "limit": 5}},
+                                   {"capability": "trending_topics", "payload": {"window": "24h"}}]})
+    plan = await make_plan("Tình hình giá vàng hôm nay thế nào?", llm=_llm_answering(answer), known=KNOWN,
+                           timeout_s=1)
+    assert plan.steps[0].payload == {"query": "giá vàng hôm nay", "limit": 5}
+    assert plan.steps[1].payload == {"window": "24h"}
+
+
+@pytest.mark.parametrize(("keywords", "expected"), [
+    ("gia vang SJC", "Giá vàng SJC"),  # words not in the question are kept
+    ("Da Nang bao", "Đà Nẵng bão"),
+    ("giá vàng", "giá vàng"),  # already has diacritics: left alone
+])
+def test_restore_diacritics(keywords, expected):
+    assert restore_diacritics(keywords, "Giá vàng ở Đà Nẵng sau bão?") == expected
 
 
 async def test_no_key_uses_rules():

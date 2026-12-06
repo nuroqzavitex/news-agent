@@ -174,6 +174,10 @@ Khi chưa có Gemini (hoặc Gemini lỗi), mọi capability vẫn trả lời b
 
 `freshness` là lần crawl thành công gần nhất. `mode_used` là chế độ thật sự đã dùng. `sentiment` có thể là `null`.
 
+Bài phải chứa mọi từ khoá trong `query`. Nên gửi từ khoá **có dấu**: `"giá vàng"` chỉ khớp đúng "giá vàng". Gửi
+không dấu (`"gia vang"`) vẫn tìm được, nhưng sẽ khớp cả "gia đình", "choáng váng". Quy tắc này áp dụng cho cả `query`
+của `news_summary` và `sentiment`.
+
 ### 6.2 `news_summary`
 
 | Request | Kiểu | Mặc định | Giới hạn |

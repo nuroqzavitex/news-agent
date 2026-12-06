@@ -22,6 +22,16 @@ def normalize_text(text: str | None) -> str:
     return _WS_RE.sub(" ", unicodedata.normalize("NFC", text)).strip()
 
 
+def strip_diacritics(text: str) -> str:
+    """"Giá vàng Đà Nẵng" -> "Gia vang Da Nang", like Postgres unaccent."""
+    decomposed = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return unicodedata.normalize("NFC", "".join(c for c in decomposed if not unicodedata.combining(c)))
+
+
+def has_diacritics(text: str) -> bool:
+    return strip_diacritics(text) != text
+
+
 def normalize_paragraphs(text: str | None) -> str:
     """Like normalize_text but keeps paragraph breaks (one paragraph per line)."""
     if not text:

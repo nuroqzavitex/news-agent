@@ -139,7 +139,7 @@ trong mạng Agent của cả lớp. Agent:
 | HTTP client | httpx (async) | Gọi agent khác và hạ tầng |
 | ORM / migration | SQLAlchemy 2.0 (async) + Alembic | Chuẩn, có migration |
 | Database | PostgreSQL 16 + **pgvector** | Một DB cho cả quan hệ + vector + full-text |
-| Full-text | Postgres FTS (`simple` + `unaccent`) | Tìm tiếng Việt có/không dấu |
+| Full-text | Postgres FTS (`simple` + `unaccent`) | Tìm tiếng Việt có/không dấu; query có dấu phải khớp đúng dấu |
 | Cache / dedup / lock | Redis 7 (`redis-py` asyncio) | `SET NX EX` cho idempotency, lock scheduler |
 | Message queue nội bộ | Redis Streams + consumer group | Có ack, pending list, at-least-once; không thêm container; tách bạch với Broker Team 2 |
 | Crawl | `feedparser` + `trafilatura` | Đọc RSS + trích nội dung bài |

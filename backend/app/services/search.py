@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.db.models import Article, ArticleChunk, Source
 from app.services.embedding import query_text
 from app.services.llm import GeminiClient, LLMError
+from app.services.textproc import has_diacritics
 
 log = logging.getLogger(__name__)
 
@@ -32,8 +33,9 @@ CANDIDATE_POOL = 100  # articles each ranking contributes to the merge
 CHUNK_POOL = 400  # nearest chunks to look at; several can belong to one article
 QUERY_VECTOR_TTL_S = 86_400
 # Nearest neighbours always exist, however unrelated. Chunks further than this do not count as matches.
-# Tune on real data: this value has not been checked against production embeddings yet.
-MAX_COSINE_DISTANCE = 0.65
+# Measured on gemini-embedding-2 with real articles (12/2026): on-topic hits sit at distance 0.23-0.27, while
+# unrelated ones that share a word ("giá xăng", "giá lợn" for "giá vàng") start around 0.31.
+MAX_COSINE_DISTANCE = 0.30
 
 
 class SearchHit(BaseModel):
@@ -61,6 +63,18 @@ def article_public_id(article_id: int) -> str:
 def parse_article_id(public_id: str) -> int | None:
     raw = public_id.removeprefix("a_")
     return int(raw) if raw.isdigit() else None
+
+
+def keyword_match(query: str):
+    """Articles containing every keyword. The index ignores diacritics so that "gia vang" finds "giá vàng"; but then
+    "bão" also matches "bao" and "gia" matches "gia đình". So a query written with diacritics must also match as
+    written, which the index alone cannot check."""
+    tsq = func.websearch_to_tsquery("simple", func.immutable_unaccent(query))
+    match = Article.tsv.op("@@")(tsq)
+    if has_diacritics(query):
+        written = func.to_tsvector("simple", func.concat_ws(" ", Article.title, Article.summary, Article.content))
+        match = and_(match, written.op("@@")(func.websearch_to_tsquery("simple", query)))
+    return match, tsq
 
 
 def rrf_merge(*rankings: list[int]) -> list[tuple[int, float]]:
@@ -138,9 +152,9 @@ class SearchService:
         )
 
     async def _keyword_search(self, query: str, filters: list, limit: int, offset: int) -> SearchResult:
-        tsq = self._tsquery(query)
+        match, tsq = keyword_match(query)
         rank = func.ts_rank_cd(Article.tsv, tsq)
-        where = and_(Article.tsv.op("@@")(tsq), *filters)
+        where = and_(match, *filters)
         async with self._sessions() as s:
             total = await s.scalar(select(func.count()).select_from(Article).join(Source).where(where))
             rows = (
@@ -174,12 +188,12 @@ class SearchService:
             if mode == "semantic":
                 ranked = [(article_id, 1.0 - distance) for article_id, distance in semantic]
             else:
-                tsq = self._tsquery(query)
+                match, tsq = keyword_match(query)
                 keyword = (
                     await s.scalars(
                         select(Article.id)
                         .join(Source)
-                        .where(Article.tsv.op("@@")(tsq), *filters)
+                        .where(match, *filters)
                         .order_by(func.ts_rank_cd(Article.tsv, tsq).desc())
                         .limit(CANDIDATE_POOL)
                     )
@@ -242,10 +256,6 @@ class SearchService:
             except Exception:  # noqa: BLE001
                 log.debug("query vector cache write failed", exc_info=True)
         return vector
-
-    @staticmethod
-    def _tsquery(query: str):
-        return func.websearch_to_tsquery("simple", func.immutable_unaccent(query))
 
     @staticmethod
     def _filters(

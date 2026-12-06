@@ -197,6 +197,21 @@ async def test_search_degrades_to_keyword(articles, redis):
     assert outage.mode_used == "keyword" and outage.count == 1
 
 
+async def test_diacritics_in_the_query_must_match_as_written(articles):
+    async with articles() as s:
+        await s.execute(insert(Article).values(
+            source_id=1, url="https://news.test/gia-dinh", url_hash="gd", title="Gia đình choáng váng",
+            summary="Cả nhà bất ngờ", content=None, category="tong-hop"))
+        await s.commit()
+    search = SearchService(articles)
+
+    accented = await search.search(query="giá vàng", mode="keyword")
+    assert [h.title for h in accented.results] == ["Giá vàng tăng mạnh"] and accented.count == 1
+
+    plain = await search.search(query="gia vang", mode="keyword")
+    assert {h.title for h in plain.results} == {"Giá vàng tăng mạnh", "Gia đình choáng váng"}
+
+
 @pytest.fixture
 async def agent(articles, redis):
     """agent-api over ASGI, with lexicon sentiment filled in and no API key."""
